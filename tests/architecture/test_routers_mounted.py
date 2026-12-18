@@ -1,21 +1,28 @@
-"""Every module's router is mounted and its known routes are live in the app."""
+"""Every module's router is mounted: each of its routes is live in the app."""
 
 from __future__ import annotations
 
-from api.entrypoints.main import create_app
+import importlib
 
-# (path, HTTP method) pairs that must be present in the live OpenAPI schema.
-EXPECTED_ROUTES = {
-    ("/products", "post"),
-    ("/products", "get"),
-    ("/products/{product_id}", "get"),
-    ("/orders", "post"),
-    ("/orders/{order_id}", "get"),
+import pytest
+
+from api.entrypoints.main import create_app
+from tests.architecture.modules import modules_with
+
+LIVE_ROUTES = {
+    (path, method)
+    for path, operations in create_app().openapi()["paths"].items()
+    for method in operations
 }
 
 
-def test_expected_routes_are_present() -> None:
-    paths = create_app().openapi()["paths"]
-    live = {(path, method) for path, operations in paths.items() for method in operations}
-    missing = {pair for pair in EXPECTED_ROUTES if pair not in live}
-    assert not missing, f"routes not mounted: {missing}"
+@pytest.mark.parametrize("module", modules_with("entrypoints/api.py"))
+def test_module_routes_are_live(module: str) -> None:
+    router = importlib.import_module(f"api.{module}.entrypoints.api").router
+    declared = {
+        (route.path, method.lower())
+        for route in router.routes
+        for method in getattr(route, "methods", ())
+    }
+    missing = declared - LIVE_ROUTES
+    assert not missing, f"{module}'s routes are not mounted in create_app(): {missing}"

@@ -26,17 +26,28 @@ BUSINESS_MODULES = sorted(
 
 
 def _all_event_classes() -> list[type[Event]]:
-    for module_info in pkgutil.walk_packages(api.__path__, prefix="api."):
-        if ".domain.events" in module_info.name:
-            importlib.import_module(module_info.name)
+    """Every event a module declares, read off its ``domain.events`` modules.
+
+    Not ``Event.__subclasses__()``: ``@dataclass(slots=True)`` replaces each
+    class with a new one, and the discarded original stays a subclass until the
+    garbage collector runs, so walking subclasses sees some events twice,
+    depending on when collection last ran.
+    """
     found: list[type[Event]] = []
-    pending = list(Event.__subclasses__())
-    while pending:
-        event_type = pending.pop()
-        if event_type not in found:
-            found.append(event_type)
-            pending.extend(event_type.__subclasses__())
-    return [event_type for event_type in found if declaring_module(event_type) is not None]
+    for module_info in pkgutil.walk_packages(api.__path__, prefix="api."):
+        if ".domain.events" not in module_info.name:
+            continue
+        events_module = importlib.import_module(module_info.name)
+        for value in vars(events_module).values():
+            if (
+                isinstance(value, type)
+                and issubclass(value, Event)
+                and value is not Event
+                and value.__module__ == events_module.__name__
+                and declaring_module(value) is not None
+            ):
+                found.append(value)
+    return found
 
 
 @pytest.mark.parametrize("module_name", BUSINESS_MODULES)
