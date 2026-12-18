@@ -19,8 +19,9 @@ from sqlalchemy import (
     Uuid,
 )
 
+from api.catalog.domain.enums import ProductStatus
 from api.catalog.domain.models import Product
-from api.shared.infrastructure.database import mapper_registry, utcnow
+from api.shared.infrastructure.database import mapper_registry, string_enum, utcnow
 
 metadata = mapper_registry.metadata
 
@@ -32,7 +33,7 @@ products = Table(
     Column("name", String, nullable=False),
     Column("sku", String, unique=True, nullable=False),
     Column("price_cents", BigInteger, nullable=False),
-    Column("status", String, nullable=False, default="ACTIVE"),
+    Column("status", string_enum(ProductStatus), nullable=False, default=ProductStatus.ACTIVE),
     Column("description", String, nullable=True),
     Column("created_at", DateTime(timezone=True), nullable=False, default=utcnow),
     Column(

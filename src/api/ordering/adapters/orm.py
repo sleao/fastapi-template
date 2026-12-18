@@ -16,13 +16,13 @@ from sqlalchemy import (
     Column,
     DateTime,
     Integer,
-    String,
     Table,
     Uuid,
 )
 
+from api.ordering.domain.enums import OrderStatus
 from api.ordering.domain.models import Order
-from api.shared.infrastructure.database import mapper_registry, utcnow
+from api.shared.infrastructure.database import mapper_registry, string_enum, utcnow
 
 metadata = mapper_registry.metadata
 
@@ -35,7 +35,7 @@ orders = Table(
     Column("product_id", Uuid, nullable=False),  # sibling-module ref by id only
     Column("quantity", Integer, nullable=False),
     Column("unit_price_cents", BigInteger, nullable=False),
-    Column("status", String, nullable=False, default="PLACED"),
+    Column("status", string_enum(OrderStatus), nullable=False, default=OrderStatus.PLACED),
     Column("created_at", DateTime(timezone=True), nullable=False, default=utcnow),
     Column(
         "updated_at",

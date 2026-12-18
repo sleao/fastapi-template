@@ -5,7 +5,6 @@ from __future__ import annotations
 from sqlalchemy import (
     JSON,
     Column,
-    Enum,
     DateTime,
     Index,
     Integer,
@@ -18,7 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 
 from api.eventing.domain.models import EventFailure, FailureStatus
-from api.shared.infrastructure.database import mapper_registry, utcnow
+from api.shared.infrastructure.database import mapper_registry, string_enum, utcnow
 
 metadata = mapper_registry.metadata
 
@@ -56,16 +55,7 @@ eventing_failures = Table(
     Column("consumer", String, nullable=False),
     Column("event_name", String, nullable=False),
     Column("message", _JSON, nullable=False),
-    Column(
-        "status",
-        Enum(
-            FailureStatus,
-            native_enum=False,
-            length=32,
-            values_callable=lambda statuses: [status.value for status in statuses],
-        ),
-        nullable=False,
-    ),
+    Column("status", string_enum(FailureStatus), nullable=False),
     Column("attempts", Integer, nullable=False),
     Column("error_type", String, nullable=False),
     Column("last_error", Text, nullable=False),

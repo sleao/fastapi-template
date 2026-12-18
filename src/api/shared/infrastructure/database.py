@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from enum import Enum
 from typing import Any
 
 from sqlalchemy import UUID, DateTime, MetaData
+from sqlalchemy import Enum as SqlEnum
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, registry
 
@@ -29,6 +31,7 @@ __all__ = [
     "UUIDMixin",
     "mapper_registry",
     "register_all_orm_mappings",
+    "string_enum",
     "utcnow",
 ]
 
@@ -43,6 +46,21 @@ mapper_registry = registry(
     metadata=MetaData(),
     type_annotation_map={dict[str, Any]: JSONB},
 )
+
+
+def string_enum(enum_type: type[Enum], *, length: int = 32) -> SqlEnum:
+    """A column storing the enum's values as plain strings, read back as the enum.
+
+    A bare ``String`` column hands back ``str``, and the domain's identity checks
+    (``status is ProductStatus.ACTIVE``) then fail on every row read from the
+    database. No native PG enum, so adding a member needs no migration.
+    """
+    return SqlEnum(
+        enum_type,
+        native_enum=False,
+        length=length,
+        values_callable=lambda members: [member.value for member in members],
+    )
 
 
 class UUIDMixin:

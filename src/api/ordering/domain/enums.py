@@ -1,4 +1,4 @@
-"""Ordering enums — stored as strings."""
+"""Ordering enums — stored as their values (``string_enum``), read back as the enum."""
 
 from __future__ import annotations
 
