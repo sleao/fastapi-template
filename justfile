@@ -12,6 +12,10 @@ default:
 dev-api:
     uv run uvicorn --app-dir src --reload --reload-dir src --host 0.0.0.0 --port 8000 --factory api.entrypoints.main:create_app
 
+[doc('Run the task worker on its own (set EVENTING_WORKER=off on the API).')]
+worker:
+    PYTHONPATH=src uv run python -m api.entrypoints.worker
+
 # ── docker / database ──
 [doc('Start PostgreSQL 17 in Docker.')]
 db:
@@ -33,6 +37,10 @@ create-migration message:
 [doc('Apply pending migrations.')]
 apply-migration:
     uv run alembic upgrade head
+
+[doc('Create the procrastinate task-queue schema (once per database).')]
+tasks-schema:
+    PYTHONPATH=src uv run procrastinate --app=api.shared.infrastructure.tasks.task_app schema --apply
 
 [doc('Roll back the last migration.')]
 rollback-migration:

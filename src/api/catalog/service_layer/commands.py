@@ -15,7 +15,8 @@ from api.catalog.domain.commands import (
     UpdateProduct,
 )
 from api.catalog.domain.errors import DuplicateSkuError, ProductNotFoundError
-from api.catalog.domain.events import ProductCreated, ProductDiscontinued
+from api.catalog.domain.events._private import ProductCreated
+from api.catalog.domain.events.public import ProductDiscontinued
 from api.catalog.domain.models import Product
 from api.shared.domain.patches import build_patch
 from api.shared.infrastructure.unit_of_work import AbstractUnitOfWork

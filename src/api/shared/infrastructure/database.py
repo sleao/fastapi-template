@@ -94,4 +94,5 @@ def register_all_orm_mappings() -> None:
     Add one line per new module here.
     """
     import api.catalog.adapters.orm  # noqa: F401  (registers imperative mappings)
+    import api.eventing.adapters.orm  # noqa: F401
     import api.ordering.adapters.orm  # noqa: F401

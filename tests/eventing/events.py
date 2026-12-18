@@ -1,0 +1,40 @@
+"""Events declared for eventing's own tests, outside any module."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+from enum import StrEnum
+from typing import ClassVar
+from uuid import UUID
+
+from api.shared.domain.events import Event
+
+
+class Colour(StrEnum):
+    RED = "red"
+    BLUE = "blue"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ThingHappened(Event):
+    name: ClassVar[str] = "tests.thing_happened"
+    schema_version: ClassVar[int] = 2
+    source: ClassVar[str] = "tests"
+
+    thing_id: UUID
+    amount: Decimal
+    happened_at: datetime
+    colour: Colour
+    note: str | None = None
+    tags: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FollowUpRecorded(Event):
+    name: ClassVar[str] = "tests.follow_up_recorded"
+    schema_version: ClassVar[int] = 1
+    source: ClassVar[str] = "tests"
+
+    thing_id: UUID

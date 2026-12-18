@@ -22,7 +22,7 @@ from api.ordering.domain.errors import (
     OrderNotFoundError,
     ProductNotOrderableError,
 )
-from api.ordering.domain.events import OrderPlaced
+from api.ordering.domain.events._private import OrderPlaced
 from api.ordering.domain.models import Order
 from api.shared.infrastructure.unit_of_work import AbstractUnitOfWork
 

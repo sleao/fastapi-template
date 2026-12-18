@@ -1,15 +1,15 @@
-"""Ordering event-handler registration — called once by ``create_app()``.
+"""Ordering's event handlers: its reactions to catalog's public events.
 
-Subscribes ordering's reactions to the bus. This is where cross-module event
-wiring lives: ordering listens for catalog's ``ProductDiscontinued``.
+An inline handler, ``(event, unit_of_work)``: its work commits together with
+eventing's record that ordering handled the event.
 """
 
 from __future__ import annotations
 
-from api.catalog.domain.events import ProductDiscontinued
+from api.catalog.domain.events.public import ProductDiscontinued
 from api.ordering.service_layer.handlers import on_product_discontinued
-from api.shared.infrastructure.messagebus import MessageBus
+from api.shared.infrastructure.subscriptions import EventHandlers
 
+events = EventHandlers(consumer="ordering")
 
-def register_handlers(bus: MessageBus) -> None:
-    bus.subscribe(ProductDiscontinued, on_product_discontinued)
+events.handle(ProductDiscontinued)(on_product_discontinued)

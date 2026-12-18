@@ -14,6 +14,7 @@ dependencies = [
   "httpx>=0.28.1",
   "uvicorn>=0.40.0",
   "uvloop>=0.22.0",
+  "procrastinate>=3.12.0",
 ]
 
 [dependency-groups]
@@ -59,13 +60,15 @@ name = "Modules are independent except for the public façade"
 type = "independence"
 modules = [
   "api.catalog",
+  "api.eventing",
   "api.ordering",
 ]
 ignore_imports = [
   # ── Public façade: the only sanctioned cross-module surface ──
   "api.** -> api.*.service_layer.queries",
   "api.** -> api.*.service_layer.commands",
-  "api.** -> api.*.domain.events",
+  # Only public events: a module's `domain/events/_private.py` stays its own.
+  "api.** -> api.*.domain.events.public",
   "api.** -> api.*.domain.commands",
   "api.** -> api.*.domain.errors",
 
@@ -76,9 +79,10 @@ ignore_imports = [
   # `register_all_orm_mappings()` imports each module's `adapters/orm.py` so
   # the imperative mappings register against the shared metadata.
   "api.shared.infrastructure.database -> api.*.adapters.orm",
-  # The composition root mounts routers and wires event handlers.
+  # The composition root mounts routers, gathers every module's event
+  # handlers, and binds eventing's tasks to them.
   "api.entrypoints.main -> api.*.entrypoints.api",
-  "api.entrypoints.main -> api.*.entrypoints.event_handlers",
+  "api.entrypoints.eventing -> api.*.entrypoints.event_handlers",
   # Root settings aggregation imports each module's settings.
   "api.entrypoints.settings -> api.*.settings",
 ]
@@ -97,6 +101,7 @@ layers = [
 ]
 containers = [
   "api.catalog",
+  "api.eventing",
   "api.ordering",
 ]
 exhaustive = true
@@ -107,9 +112,11 @@ name = "Domain is pure Python"
 type = "forbidden"
 source_modules = [
   "api.catalog.domain",
+  "api.eventing.domain",
   "api.ordering.domain",
+  "api.shared.domain",
 ]
-forbidden_modules = ["fastapi", "sqlalchemy", "pydantic", "starlette"]
+forbidden_modules = ["fastapi", "sqlalchemy", "pydantic", "starlette", "procrastinate"]
 
 # Contract 4: the service layer is framework-free.
 [[tool.importlinter.contracts]]
@@ -117,6 +124,18 @@ name = "Service layer is framework-free"
 type = "forbidden"
 source_modules = [
   "api.catalog.service_layer",
+  "api.eventing.service_layer",
   "api.ordering.service_layer",
 ]
-forbidden_modules = ["fastapi", "starlette"]
+forbidden_modules = ["fastapi", "starlette", "procrastinate"]
+
+# Contract 5: only eventing and the shared task app know the task queue, so a
+# module's code never depends on which transport carries its events.
+[[tool.importlinter.contracts]]
+name = "Business modules don't know the task queue"
+type = "forbidden"
+source_modules = [
+  "api.catalog",
+  "api.ordering",
+]
+forbidden_modules = ["procrastinate", "api.shared.infrastructure.tasks"]

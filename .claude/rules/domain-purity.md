@@ -15,8 +15,10 @@ Applies to `src/api/<module>/domain/**`.
 - Errors are `DomainError` subclasses (`NotFoundError`, `ForbiddenError`,
   `ConflictError`, `ValidationError`) from `api.shared.domain.errors` — never
   `HTTPException`.
-- Events are `DomainEvent` / `IntegrationEvent` subclasses in this module's
-  `domain/events.py`. Commands are frozen dataclasses in `domain/commands.py`.
+- Events subclass `Event` (`api.shared.domain.events`), set `name` and
+  `schema_version` as `ClassVar`s, and live in `domain/events/_private.py`
+  until another module handles them, then in `domain/events/public.py`
+  (`docs/eventing.md`). Commands are frozen dataclasses in `domain/commands.py`.
 
 If you need framework-y behaviour, you're in the wrong layer — move it to
 `adapters/`, `service_layer/`, or `entrypoints/`.

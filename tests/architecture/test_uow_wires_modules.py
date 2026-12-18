@@ -16,6 +16,9 @@ def test_uow_enter_wires_all_module_repos() -> None:
     for attribute, repository in (
         ("self.catalog_products", "SqlAlchemyProductRepository"),
         ("self.ordering_orders", "SqlAlchemyOrderRepository"),
+        ("self.eventing_outbox", "SqlAlchemyOutboxRepository"),
+        ("self.eventing_processed", "SqlAlchemyProcessedRepository"),
+        ("self.eventing_failures", "SqlAlchemyFailureRepository"),
     ):
         assert attribute in source, f"UoW._enter missing {attribute}"
         assert repository in source, f"UoW._enter missing {repository}"

@@ -8,6 +8,9 @@ without breaking the outer transaction — ``commit()`` only records intent; the
 actual flush happens on the outermost ``__aexit__``. Same shape for
 ``rollback()``.
 
+The commit writes ``collected_events`` to the eventing outbox in the same
+transaction as the change, so an event exists exactly when its change does.
+
 This is the **Postgres** transaction boundary. The UoW holds one session and
 exposes every module's repositories as attributes (``catalog_products``,
 ``ordering_orders``, …), all bound to that single session, so a handler that
@@ -28,8 +31,13 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
     from api.catalog.adapters.repositories import AbstractProductRepository
+    from api.eventing.adapters.repositories import (
+        AbstractFailureRepository,
+        AbstractOutboxRepository,
+        AbstractProcessedRepository,
+    )
     from api.ordering.adapters.repositories import AbstractOrderRepository
-    from api.shared.domain.events import DomainEvent
+    from api.shared.domain.events import Event
 
 
 class AbstractUnitOfWork(AbstractAsyncContextManager["AbstractUnitOfWork"]):
@@ -40,13 +48,18 @@ class AbstractUnitOfWork(AbstractAsyncContextManager["AbstractUnitOfWork"]):
     across composed handlers.
     """
 
-    collected_events: list["DomainEvent"]
+    collected_events: list["Event"]
     _depth: int = 0
     _commit_requested: bool = False
 
     # ── Module repositories (one attribute per module aggregate) ──
     catalog_products: "AbstractProductRepository"
     ordering_orders: "AbstractOrderRepository"
+
+    # ── Eventing: the outbox, and what each consumer handled or failed to ──
+    eventing_outbox: "AbstractOutboxRepository"
+    eventing_processed: "AbstractProcessedRepository"
+    eventing_failures: "AbstractFailureRepository"
 
     async def __aenter__(self) -> "AbstractUnitOfWork":
         if self._depth == 0:
@@ -107,6 +120,11 @@ class SqlAlchemyUnitOfWork(AbstractUnitOfWork):
         # drag in module-specific adapters until a request actually opens a UoW.
         # (This edge is a documented import-linter carve-out — see pyproject.)
         from api.catalog.adapters.repositories import SqlAlchemyProductRepository
+        from api.eventing.adapters.repositories import (
+            SqlAlchemyFailureRepository,
+            SqlAlchemyOutboxRepository,
+            SqlAlchemyProcessedRepository,
+        )
         from api.ordering.adapters.repositories import SqlAlchemyOrderRepository
 
         self._session = self._session_factory()
@@ -115,11 +133,19 @@ class SqlAlchemyUnitOfWork(AbstractUnitOfWork):
             self._session
         )
         self.ordering_orders: SqlAlchemyOrderRepository = SqlAlchemyOrderRepository(self._session)
+        self.eventing_outbox = SqlAlchemyOutboxRepository(self._session)
+        self.eventing_processed = SqlAlchemyProcessedRepository(self._session)
+        self.eventing_failures = SqlAlchemyFailureRepository(self._session)
 
     async def _commit(self) -> None:
+        # The outbox rows commit with the change; an event that can't be written
+        # raises here, before the commit, so the change is undone with it.
+        await self.eventing_outbox.add(self.collected_events)
         await self._session.commit()
+        self.collected_events.clear()
 
     async def _rollback(self) -> None:
+        self.collected_events.clear()
         await self._session.rollback()
 
     async def _close(self) -> None:

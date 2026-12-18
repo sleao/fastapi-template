@@ -4,6 +4,7 @@ The critical line is ``register_all_orm_mappings()``: it imports every module's
 ``adapters/orm.py`` so their imperative ``map_imperatively(...)`` side effects
 register against the shared ``mapper_registry``. Without it, autogenerate would
 see an empty ``target_metadata`` and propose dropping every table.
+``include_object`` keeps procrastinate's own tables out of autogenerate.
 
 The DB URL is built from ``PG_*`` env vars (the same ``DatabaseConfig`` the app
 uses), so migrations and the runtime never drift on connection settings.
@@ -25,6 +26,13 @@ register_all_orm_mappings()
 target_metadata = mapper_registry.metadata
 
 config = context.config
+
+
+def include_object(object_, name, type_, reflected, compare_to) -> bool:
+    """Leave procrastinate's own schema alone (``just tasks-schema`` manages it)."""
+    _ = (object_, type_, reflected, compare_to)
+    return not (name or "").startswith("procrastinate")
+
 config.set_main_option("sqlalchemy.url", DatabaseConfig().database_url)
 
 
@@ -34,6 +42,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         compare_type=True,
+        include_object=include_object,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -44,6 +53,7 @@ def _do_run_migrations(connection) -> None:
         connection=connection,
         target_metadata=target_metadata,
         compare_type=True,
+        include_object=include_object,
     )
     with context.begin_transaction():
         context.run_migrations()

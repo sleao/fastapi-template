@@ -37,3 +37,11 @@ class ValidationError(DomainError):
     error handler merges into the JSON response body so clients can branch on a
     stable machine-readable code.
     """
+
+
+class PermanentError(Exception):
+    """A failure no retry would fix.
+
+    An event handler raising it is dead-lettered at once instead of retried.
+    Not a ``DomainError``: it never reaches HTTP.
+    """

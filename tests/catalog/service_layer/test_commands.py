@@ -10,7 +10,8 @@ from api.catalog.domain.commands import (
     UpdateProduct,
 )
 from api.catalog.domain.errors import DuplicateSkuError, ProductNotFoundError
-from api.catalog.domain.events import ProductCreated, ProductDiscontinued
+from api.catalog.domain.events._private import ProductCreated
+from api.catalog.domain.events.public import ProductDiscontinued
 from api.catalog.service_layer import commands
 from tests.factory import create_product
 from tests.fakes import FakeUnitOfWork
@@ -26,7 +27,9 @@ class TestCreateProduct:
 
         assert product.sku == "SKU-9"
         assert unit_of_work.committed is True
-        assert any(isinstance(event, ProductCreated) for event in unit_of_work.collected_events)
+        assert any(
+            isinstance(event, ProductCreated) for event in unit_of_work.eventing_outbox.events
+        )
 
     async def test_duplicate_sku_raises_conflict(self) -> None:
         """GIVEN an existing SKU WHEN create_product THEN DuplicateSkuError."""
@@ -80,5 +83,5 @@ class TestDiscontinueProduct:
         await commands.discontinue_product(DiscontinueProduct(product_id=product.id), unit_of_work)
 
         assert any(
-            isinstance(event, ProductDiscontinued) for event in unit_of_work.collected_events
+            isinstance(event, ProductDiscontinued) for event in unit_of_work.eventing_outbox.events
         )

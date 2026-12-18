@@ -36,6 +36,11 @@ class DatabaseConfig(BaseSettings):
             f"@{self.host}:{self.port}/{self.database}"
         )
 
+    @property
+    def psycopg_conninfo(self) -> str:
+        """The same database for psycopg, which the task queue connects with."""
+        return f"postgresql://{self.user}:{self.password}@{self.host}:{self.port}/{self.database}"
+
 
 class DatabaseSessionManager:
     """Owns the engine + sessionmaker for the app lifetime."""

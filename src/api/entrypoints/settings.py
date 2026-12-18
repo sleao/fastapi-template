@@ -10,6 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 from api.catalog.settings import CatalogSettings
+from api.eventing.settings import EventingSettings
 from api.ordering.settings import OrderingSettings
 from api.shared.settings import Config
 
@@ -17,6 +18,11 @@ from api.shared.settings import Config
 @lru_cache
 def get_catalog_settings() -> CatalogSettings:  # pragma: no cover
     return CatalogSettings()
+
+
+@lru_cache
+def get_eventing_settings() -> EventingSettings:  # pragma: no cover
+    return EventingSettings()
 
 
 @lru_cache

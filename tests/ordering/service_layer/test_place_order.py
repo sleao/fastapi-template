@@ -13,7 +13,7 @@ from api.catalog.domain.enums import ProductStatus
 from api.catalog.domain.errors import ProductNotFoundError
 from api.ordering.domain.commands import PlaceOrder
 from api.ordering.domain.errors import InvalidQuantityError, ProductNotOrderableError
-from api.ordering.domain.events import OrderPlaced
+from api.ordering.domain.events._private import OrderPlaced
 from api.ordering.service_layer import commands
 from tests.factory import create_product
 from tests.fakes import FakeUnitOfWork
@@ -33,7 +33,7 @@ class TestPlaceOrder:
         assert order.unit_price_cents == 2500
         assert order.total_cents == 7500
         assert unit_of_work.committed is True
-        assert any(isinstance(event, OrderPlaced) for event in unit_of_work.collected_events)
+        assert any(isinstance(event, OrderPlaced) for event in unit_of_work.eventing_outbox.events)
 
     async def test_unknown_product_raises_catalog_not_found(self) -> None:
         """The catalog façade's own error propagates through ordering."""

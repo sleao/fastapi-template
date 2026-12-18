@@ -1,14 +1,11 @@
-"""Catalog in-process event handler registration.
+"""Catalog's event handlers: none yet, as catalog only records events.
 
-``register_handlers(bus)`` is called once by ``create_app()``. Catalog has no
-subscribers of its own today (it is a *producer* of ``ProductCreated`` /
-``ProductDiscontinued``); register any future catalog-internal handlers here.
+Subscribe with ``@events.handle(SomeEvent)``; the composition root collects
+``events`` (``api.entrypoints.eventing``).
 """
 
 from __future__ import annotations
 
-from api.shared.infrastructure.messagebus import MessageBus
+from api.shared.infrastructure.subscriptions import EventHandlers
 
-
-def register_handlers(bus: MessageBus) -> None:
-    _ = bus  # no catalog-internal subscribers yet
+events = EventHandlers(consumer="catalog")

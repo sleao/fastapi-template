@@ -30,6 +30,8 @@ Requires: Python 3.14+, `uv`, `just`, Docker (for Postgres).
 ```
 just dev-api            # Run the API locally (hot-reload, :8000, Swagger at /api/v1/docs)
 just db                 # Start PostgreSQL 17 (Docker)
+just tasks-schema       # Create procrastinate's task-queue tables (once per database)
+just worker             # Run the task worker apart (with EVENTING_WORKER=off on the API)
 just create-migration "msg"  # Autogenerate an Alembic migration
 just apply-migration    # Apply pending migrations
 just test               # Run the full test suite
@@ -51,13 +53,16 @@ other **only** through a public façade.
 | --- | --- |
 | `api/catalog` | Products: create/update/discontinue, list (a *producer* of events) |
 | `api/ordering` | Orders: place/cancel; validates products via the catalog façade; *subscribes* to catalog events |
-| `api/shared` | Cross-cutting kernel: UoW, MessageBus, base events/errors, DB, settings, schemas, auth seam |
-| `api/entrypoints` | Composition root (`create_app`), root settings, error handlers |
+| `api/eventing` | Events between modules: the outbox, the relay, delivery to each consumer's handler, failures and dead letters (`/eventing/failures`) |
+| `api/shared` | Cross-cutting kernel: UoW, the `Event` envelope, `EventHandlers`, the task app, base errors, DB, settings, schemas, auth seam |
+| `api/entrypoints` | Composition root (`create_app`), lifespan, the standalone worker, every module's event handlers (`eventing.py`), root settings, error handlers |
 
 **Entry point:** `src/api/entrypoints/main.py::create_app()` is the composition
-root. It loads ORM mappings, mounts each module's router, builds the in-process
-`MessageBus`, calls every module's `register_handlers(bus)`, and registers the
-`DomainError → HTTP` translators. Base path is `/api/v1`.
+root. It loads ORM mappings, mounts each module's router and registers the
+`DomainError → HTTP` translators; its lifespan opens the database and the task
+queue, binds eventing to every module's handlers (`api/entrypoints/eventing.py`)
+and runs the task worker in-process unless `EVENTING_WORKER=off`. Base path is
+`/api/v1`.
 
 **Dependency direction within each module** (enforced, exhaustive):
 
@@ -74,13 +79,14 @@ entrypoints  →  service_layer  →  adapters  →  domain  ←  settings
 ```python
 from api.catalog.service_layer.queries import get_product      # reads
 from api.catalog.service_layer.commands import create_product   # writes
-from api.catalog.domain.events import ProductDiscontinued       # integration messages
+from api.catalog.domain.events.public import ProductDiscontinued  # public events only
 from api.catalog.domain.commands import DiscontinueProduct
 from api.catalog.domain.errors import ProductNotFoundError
 ```
 
 Anything else (`api.<other>.adapters.*`, `api.<other>.entrypoints.*`,
-`api.<other>.domain.models`, `api.<other>.domain.enums`) is forbidden by
+`api.<other>.domain.models`, `api.<other>.domain.enums`,
+`api.<other>.domain.events._private`) is forbidden by
 `import-linter`. If you need a sibling's data, add a `service_layer.queries`
 handler in the owning module, or read a value off the returned aggregate (a
 domain property) — don't import its internals.
@@ -109,9 +115,16 @@ Read the relevant one before editing a layer.
 - **Errors:** service handlers raise `DomainError` subclasses; `create_app()`
   translates each base class to its HTTP status. Module subclasses inherit
   dispatch.
-- **Events:** handlers append to `unit_of_work.collected_events`; the
-  `MessageBus` delivers them post-commit via `dispatch_events`. Subscribe in a
-  module's `entrypoints/event_handlers.py`.
+- **Events** (`docs/eventing.md`, read it before adding an event or a
+  handler): handlers append to `unit_of_work.collected_events`, and the commit
+  writes them to the outbox in the same transaction. Eventing relays and
+  delivers them at least once. A module's events live in `domain/events/`:
+  `public.py` (handled by another module, a versioned contract) and
+  `_private.py` (its own). Subscribe in `entrypoints/event_handlers.py` with
+  `events = EventHandlers(consumer="<module>")` and `@events.handle(Event)`:
+  inline `(event, unit_of_work)` for Postgres-only work, or
+  `deferred=True, runs=<command handler>` with a pure `event -> command | None`
+  for anything else. Every handler must be safe to run twice and late.
 - **Routers** are thin: parse → build `Command` / query params → call the
   handler with the injected UoW → serialise via `schemas.py`. No business logic,
   no `HTTPException`, no SQLAlchemy.
@@ -121,16 +134,20 @@ Read the relevant one before editing a layer.
 ## Adding a new module
 
 1. `mkdir -p src/api/<module>/{domain,adapters,service_layer,entrypoints}` (+ `__init__.py`).
-2. `domain/`: `models.py`, `commands.py`, `events.py`, `errors.py`, `enums.py`.
+2. `domain/`: `models.py`, `commands.py`, `events/{__init__,public,_private}.py`,
+   `errors.py`, `enums.py`.
 3. `adapters/`: `orm.py` (Table + `map_imperatively`) and `repositories.py`
    (ABC + SQLAlchemy impl). Add the module to `register_all_orm_mappings()`.
 4. `service_layer/`: `commands.py` + `queries.py` (`(…, unit_of_work) -> result`).
 5. `entrypoints/`: `api.py` (router), `schemas.py`, `event_handlers.py`
-   (`register_handlers`), optional `dependencies.py`. Add `settings.py`.
+   (`events = EventHandlers(consumer="<module>")`), optional `dependencies.py`.
+   Add `settings.py`.
 6. Add a repo slot to `SqlAlchemyUnitOfWork._enter` + `AbstractUnitOfWork`.
-7. Wire it in `create_app()`: `include_router` + `register_<module>_handlers(bus)`.
-8. Add the module to the `import-linter` `independence` + `layers` contracts and
-   the `domain`/`service_layer` forbidden contracts in `pyproject.toml`.
+7. Wire it: `include_router` in `create_app()`, and its `events` in
+   `api/entrypoints/eventing.py::EVENT_HANDLERS`.
+8. Add the module to the `import-linter` `independence` + `layers` contracts,
+   the `domain`/`service_layer` forbidden contracts, and the "Business modules
+   don't know the task queue" contract in `pyproject.toml`.
 9. Tests under `tests/<module>/{domain,adapters,service_layer,rest}/`.
 10. Run `just lint-imports` and `just arch-test`.
 
