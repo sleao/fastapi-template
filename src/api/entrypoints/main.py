@@ -10,8 +10,8 @@
    module's handlers (``api.entrypoints.eventing``) and, by default, runs the
    task worker in this process.
 
-Adding a module = add its ``include_router`` line here and its ``events`` to
-``api.entrypoints.eventing``. The architecture tests assert both.
+``just new-module`` adds a module's ``include_router`` line here and its
+``events`` to ``api.entrypoints.eventing``; the architecture tests assert both.
 """
 
 from __future__ import annotations
@@ -59,6 +59,7 @@ def create_app() -> FastAPI:
     # Mount module routers.
     app.include_router(catalog_router)
     app.include_router(ordering_router)
+    # [new-module:routers]
     app.include_router(eventing_router)
 
     @app.get("/healthcheck", tags=["meta"])

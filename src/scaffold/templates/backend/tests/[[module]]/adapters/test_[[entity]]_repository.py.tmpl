@@ -1,0 +1,40 @@
+"""Repository tests against a real in-memory SQLite session (no Docker)."""
+
+from __future__ import annotations
+
+from api.[[module]].adapters.repositories import SqlAlchemy[[Entity]]Repository
+from tests.factory import create_[[entity]]
+
+
+class TestSqlAlchemy[[Entity]]Repository:
+    async def test_add_then_get_by_id_round_trips(self, db_session) -> None:
+        """GIVEN an added [[entity_label]] WHEN read back by id THEN it is the same one."""
+        repository = SqlAlchemy[[Entity]]Repository(db_session)
+        [[entity]] = await repository.add(create_[[entity]](name="Round trip"))
+        db_session.expunge_all()
+
+        fetched = await repository.get_by_id([[entity]].id)
+
+        assert fetched is not None
+        assert fetched.name == "Round trip"
+
+    async def test_list_page_searches_by_name_and_counts(self, db_session) -> None:
+        """GIVEN three [[entities_label]] WHEN searching "alp" THEN the two matches, sorted."""
+        repository = SqlAlchemy[[Entity]]Repository(db_session)
+        for name in ("Alpha", "Beta", "Alpaca"):
+            await repository.add(create_[[entity]](name=name))
+
+        rows, total = await repository.list_page(search="alp", limit=10, offset=0)
+
+        assert total == 2
+        assert [row.name for row in rows] == ["Alpaca", "Alpha"]
+
+    async def test_soft_delete_hides_the_row(self, db_session) -> None:
+        """GIVEN a deleted [[entity_label]] WHEN read by id or listed THEN it is gone."""
+        repository = SqlAlchemy[[Entity]]Repository(db_session)
+        [[entity]] = await repository.add(create_[[entity]]())
+
+        await repository.soft_delete([[entity]])
+
+        assert await repository.get_by_id([[entity]].id) is None
+        assert (await repository.list_page(search=None, limit=10, offset=0))[1] == 0

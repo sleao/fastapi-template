@@ -1,0 +1,21 @@
+import {
+  to[[Entity]],
+  toUpdate[[Entity]]Payload,
+} from "@/features/[[module_kebab]]/[[entity_kebab]].mapper";
+import { build[[Entity]]Dto } from "@/test/fixtures";
+
+describe("to[[Entity]]", () => {
+  it("keeps a missing description as null", () => {
+    expect(to[[Entity]](build[[Entity]]Dto({ description: null })).description).toBeNull();
+  });
+});
+
+describe("toUpdate[[Entity]]Payload", () => {
+  it("sends only the fields that changed", () => {
+    expect(toUpdate[[Entity]]Payload({ name: "Renamed" })).toEqual({ name: "Renamed" });
+  });
+
+  it("sends an explicit null to clear the description", () => {
+    expect(toUpdate[[Entity]]Payload({ description: null })).toEqual({ description: null });
+  });
+});

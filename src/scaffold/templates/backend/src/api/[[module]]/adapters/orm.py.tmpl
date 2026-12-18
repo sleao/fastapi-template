@@ -1,0 +1,34 @@
+"""SQLAlchemy mapping for ``[[module]]``: the ``[[entities]]`` table, mapped
+imperatively onto the framework-free ``[[Entity]]``."""
+
+from __future__ import annotations
+
+import uuid
+
+from sqlalchemy import Column, DateTime, String, Table, Uuid
+
+from api.[[module]].domain.models import [[Entity]]
+from api.shared.infrastructure.database import mapper_registry, utcnow
+
+metadata = mapper_registry.metadata
+
+
+[[entities]] = Table(
+    "[[entities]]",
+    metadata,
+    Column("id", Uuid, primary_key=True, default=uuid.uuid7),
+    Column("name", String, nullable=False),
+    Column("description", String, nullable=True),
+    Column("created_at", DateTime(timezone=True), nullable=False, default=utcnow),
+    Column(
+        "updated_at",
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        onupdate=utcnow,
+    ),
+    Column("deleted_at", DateTime(timezone=True), nullable=True),
+)
+
+
+mapper_registry.map_imperatively([[Entity]], [[entities]])

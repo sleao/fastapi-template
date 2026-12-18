@@ -12,13 +12,9 @@ const apiUrl = process.env.API_URL ?? "http://localhost:8000";
 
 export default defineConfig({
   plugins: [
-    // Must come before react(): it generates src/routeTree.gen.ts.
-    tanstackRouter({
-      target: "react",
-      autoCodeSplitting: true,
-      // Co-located tests and `-`-prefixed folders under src/routes/ are not routes.
-      routeFileIgnorePattern: "\\.test\\.tsx?$",
-    }),
+    // Must come before react(): it generates src/routeTree.gen.ts. Where the
+    // routes live is in tsr.config.json, shared with `pnpm routes` (the CLI).
+    tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
     tailwindcss(),
   ],

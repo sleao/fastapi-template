@@ -39,3 +39,5 @@ export function buildPageMeta(total: number, page = 1, perPage = 10): Pagination
   const hasNextPage = page * perPage < total;
   return { page, perPage, total, hasNextPage, nextPage: hasNextPage ? page + 1 : null };
 }
+
+// [new-module:fixtures]

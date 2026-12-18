@@ -1,0 +1,33 @@
+"""``[[module]]`` domain models.
+
+Framework-free dataclasses, mapped imperatively in
+``api.[[module]].adapters.orm``. Mutable and not slotted: SQLAlchemy hydrates
+mapped instances in place and keeps a weakref to each.
+
+Give the aggregate its behaviour here, as methods that enforce its invariants:
+"pure" means framework-free, not anemic.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from api.shared.domain.identifiers import new_uuid
+from api.shared.domain.patches import apply_patch as _apply_patch
+from api.shared.domain.time import utcnow
+
+
+@dataclass(kw_only=True)
+class [[Entity]]:
+    name: str
+    description: str | None = None
+    id: UUID = field(default_factory=new_uuid)
+    created_at: datetime = field(default_factory=utcnow)
+    updated_at: datetime = field(default_factory=utcnow)
+    deleted_at: datetime | None = None
+
+    def apply_patch(self, data: dict[str, Any]) -> None:
+        _apply_patch(self, data)

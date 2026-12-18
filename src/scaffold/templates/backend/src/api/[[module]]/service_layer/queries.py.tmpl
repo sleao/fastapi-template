@@ -1,0 +1,33 @@
+"""``[[module]]`` read handlers: ``async def <name>(<params>, unit_of_work) -> result``.
+
+The public read façade: another module reads ``[[module]]`` through these.
+"""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from api.[[module]].domain.errors import [[Entity]]NotFoundError
+from api.[[module]].domain.models import [[Entity]]
+from api.shared.infrastructure.unit_of_work import AbstractUnitOfWork
+
+
+async def get_[[entity]]([[entity]]_id: UUID, unit_of_work: AbstractUnitOfWork) -> [[Entity]]:
+    async with unit_of_work:
+        [[entity]] = await unit_of_work.[[module]]_[[entities]].get_by_id([[entity]]_id)
+        if [[entity]] is None:
+            raise [[Entity]]NotFoundError([[entity]]_id)
+        return [[entity]]
+
+
+async def list_[[entities]](
+    unit_of_work: AbstractUnitOfWork,
+    *,
+    search: str | None,
+    limit: int,
+    offset: int,
+) -> tuple[list[[[Entity]]], int]:
+    async with unit_of_work:
+        return await unit_of_work.[[module]]_[[entities]].list_page(
+            search=search, limit=limit, offset=offset
+        )

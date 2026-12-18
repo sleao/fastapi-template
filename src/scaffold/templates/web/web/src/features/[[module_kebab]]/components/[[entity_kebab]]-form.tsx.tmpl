@@ -1,0 +1,50 @@
+import {
+  [[entityCamel]]FormSchema,
+  to[[Entity]]Draft,
+  type [[Entity]]FormValues,
+} from "@/features/[[module_kebab]]/[[entity_kebab]].schema";
+import type { [[Entity]]Draft } from "@/features/[[module_kebab]]/types";
+import { ErrorMessage } from "@/shared/components/error-message";
+import { useAppForm } from "@/shared/form/form";
+
+interface [[Entity]]FormProps {
+  defaultValues: [[Entity]]FormValues;
+  submitLabel: string;
+  /** Saves the draft; a rejection keeps the form as the user left it. */
+  onSubmit: (draft: [[Entity]]Draft) => Promise<unknown>;
+  /** The last save's failure, written under the fields. */
+  error?: Error | null;
+}
+
+export function [[Entity]]Form({ defaultValues, submitLabel, onSubmit, error }: [[Entity]]FormProps) {
+  const form = useAppForm({
+    defaultValues,
+    validators: { onBlur: [[entityCamel]]FormSchema, onSubmit: [[entityCamel]]FormSchema },
+    onSubmit: async ({ value, formApi }) => {
+      await onSubmit(to[[Entity]]Draft(value));
+      // Re-baseline, so the saved values are the new "clean" state.
+      formApi.reset(value);
+    },
+  });
+
+  return (
+    <form
+      className="flex flex-col gap-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.handleSubmit().catch(() => undefined);
+      }}
+    >
+      <form.AppField name="name">{(field) => <field.TextField label="Name" isRequired />}</form.AppField>
+      <form.AppField name="description">
+        {(field) => <field.TextAreaField label="Description" />}
+      </form.AppField>
+      <ErrorMessage error={error} />
+      <div className="flex justify-end">
+        <form.AppForm>
+          <form.SubmitButton>{submitLabel}</form.SubmitButton>
+        </form.AppForm>
+      </div>
+    </form>
+  );
+}

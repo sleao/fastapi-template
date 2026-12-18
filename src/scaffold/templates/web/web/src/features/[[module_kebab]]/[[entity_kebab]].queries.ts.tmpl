@@ -1,0 +1,128 @@
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  to[[Entity]],
+  toCreate[[Entity]]Payload,
+  toUpdate[[Entity]]Payload,
+} from "@/features/[[module_kebab]]/[[entity_kebab]].mapper";
+import type {
+  [[Entity]],
+  [[Entity]]Changes,
+  [[Entity]]Draft,
+  [[Entity]]ListFilters,
+} from "@/features/[[module_kebab]]/types";
+import { apiClient, unwrap } from "@/shared/api/client";
+import { toPage } from "@/shared/api/pagination";
+
+/** Every [[entity_label]] query key, so invalidation can target a list or one record. */
+export const [[entityCamel]]Keys = {
+  all: ["[[entities_kebab]]"] as const,
+  lists: () => [...[[entityCamel]]Keys.all, "list"] as const,
+  list: (filters: [[Entity]]ListFilters) => [...[[entityCamel]]Keys.lists(), filters] as const,
+  detail: ([[entityCamel]]Id: string) => [...[[entityCamel]]Keys.all, "detail", [[entityCamel]]Id] as const,
+};
+
+const LIST_STALE_TIME = 5 * 60 * 1000;
+const DETAIL_STALE_TIME = 30 * 1000;
+
+export const [[entityCamel]]ListQueryOptions = (filters: [[Entity]]ListFilters) =>
+  queryOptions({
+    queryKey: [[entityCamel]]Keys.list(filters),
+    queryFn: async () => {
+      const response = unwrap(
+        await apiClient.GET("/[[entities_kebab]]", {
+          params: {
+            query: {
+              page: filters.page,
+              perPage: filters.perPage,
+              ...(filters.search ? { search: filters.search } : {}),
+            },
+          },
+        }),
+      );
+      return toPage(response, to[[Entity]]);
+    },
+    staleTime: LIST_STALE_TIME,
+  });
+
+export const [[entityCamel]]QueryOptions = ([[entityCamel]]Id: string) =>
+  queryOptions({
+    queryKey: [[entityCamel]]Keys.detail([[entityCamel]]Id),
+    queryFn: async () =>
+      to[[Entity]](
+        unwrap(
+          await apiClient.GET("/[[entities_kebab]]/{[[entity]]_id}", {
+            params: { path: { [[entity]]_id: [[entityCamel]]Id } },
+          }),
+        ),
+      ),
+    staleTime: DETAIL_STALE_TIME,
+  });
+
+/** One page of [[entities_label]]; keeps the previous page on screen while the next loads. */
+export function use[[Entities]](filters: [[Entity]]ListFilters) {
+  return useQuery({ ...[[entityCamel]]ListQueryOptions(filters), placeholderData: keepPreviousData });
+}
+
+export function use[[Entity]]([[entityCamel]]Id: string) {
+  return useQuery([[entityCamel]]QueryOptions([[entityCamel]]Id));
+}
+
+/** Writes the saved [[entity_label]] into its detail cache and refreshes every list. */
+function useStore[[Entity]]() {
+  const queryClient = useQueryClient();
+  return ([[entityCamel]]: [[Entity]]) => {
+    queryClient.setQueryData([[entityCamel]]Keys.detail([[entityCamel]].id), [[entityCamel]]);
+    return queryClient.invalidateQueries({ queryKey: [[entityCamel]]Keys.lists() });
+  };
+}
+
+export function useCreate[[Entity]]() {
+  const store[[Entity]] = useStore[[Entity]]();
+  return useMutation({
+    mutationFn: async (draft: [[Entity]]Draft) =>
+      to[[Entity]](
+        unwrap(await apiClient.POST("/[[entities_kebab]]", { body: toCreate[[Entity]]Payload(draft) })),
+      ),
+    onSuccess: store[[Entity]],
+  });
+}
+
+export function useUpdate[[Entity]]([[entityCamel]]Id: string) {
+  const store[[Entity]] = useStore[[Entity]]();
+  return useMutation({
+    mutationFn: async (changes: [[Entity]]Changes) =>
+      to[[Entity]](
+        unwrap(
+          await apiClient.PATCH("/[[entities_kebab]]/{[[entity]]_id}", {
+            params: { path: { [[entity]]_id: [[entityCamel]]Id } },
+            body: toUpdate[[Entity]]Payload(changes),
+          }),
+        ),
+      ),
+    onSuccess: store[[Entity]],
+  });
+}
+
+/** Deletes it, forgets its detail and refreshes every list. */
+export function useDelete[[Entity]]([[entityCamel]]Id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      unwrap(
+        await apiClient.DELETE("/[[entities_kebab]]/{[[entity]]_id}", {
+          params: { path: { [[entity]]_id: [[entityCamel]]Id } },
+        }),
+      );
+    },
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: [[entityCamel]]Keys.detail([[entityCamel]]Id) });
+      return queryClient.invalidateQueries({ queryKey: [[entityCamel]]Keys.lists() });
+    },
+  });
+}

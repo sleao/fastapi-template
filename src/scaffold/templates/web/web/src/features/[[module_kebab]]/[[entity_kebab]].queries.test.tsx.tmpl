@@ -1,0 +1,43 @@
+import { http, HttpResponse } from "msw";
+import { use[[Entities]], use[[Entity]] } from "@/features/[[module_kebab]]/[[entity_kebab]].queries";
+import { isNotFoundError } from "@/shared/api/api-error";
+import { build[[Entity]]Dto, buildPageMeta } from "@/test/fixtures";
+import { server } from "@/test/msw/server";
+import { renderQueryHook, waitFor } from "@/test/render";
+
+describe("use[[Entities]]", () => {
+  it("maps a page of [[entities_label]] and sends the search", async () => {
+    let requestedUrl: URL | undefined;
+    server.use(
+      http.get("*/api/v1/[[entities_kebab]]", ({ request }) => {
+        requestedUrl = new URL(request.url);
+        return HttpResponse.json({
+          items: [build[[Entity]]Dto({ name: "First" })],
+          meta: buildPageMeta(21),
+        });
+      }),
+    );
+
+    const { result } = renderQueryHook(() => use[[Entities]]({ page: 1, perPage: 10, search: "fir" }));
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.items[0]?.name).toBe("First");
+    expect(result.current.data?.pageCount).toBe(3);
+    expect(requestedUrl?.searchParams.get("search")).toBe("fir");
+  });
+});
+
+describe("use[[Entity]]", () => {
+  it("fails with a not-found error the screen can tell apart", async () => {
+    server.use(
+      http.get("*/api/v1/[[entities_kebab]]/:[[entityCamel]]Id", () =>
+        HttpResponse.json({ detail: "[[Entity_label]] not found" }, { status: 404 }),
+      ),
+    );
+
+    const { result } = renderQueryHook(() => use[[Entity]]("missing"));
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(isNotFoundError(result.current.error)).toBe(true);
+  });
+});

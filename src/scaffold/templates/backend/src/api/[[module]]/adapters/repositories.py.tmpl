@@ -1,0 +1,66 @@
+"""``[[module]]`` repositories: return domain entities, never ORM rows.
+
+``get_by_id`` / ``update`` / ``soft_delete`` come from ``BaseRepository``; the
+methods below are the ``[[entity]]``-specific queries.
+"""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import func, select
+
+import api.[[module]].adapters.orm  # noqa: F401 — registers the imperative mapping
+from api.[[module]].domain.models import [[Entity]]
+from api.shared.infrastructure.repository import BaseRepository
+
+
+class Abstract[[Entity]]Repository(ABC):
+    @abstractmethod
+    async def get_by_id(self, [[entity]]_id: UUID) -> [[Entity]] | None: ...
+
+    @abstractmethod
+    async def add(self, [[entity]]: [[Entity]]) -> [[Entity]]: ...
+
+    @abstractmethod
+    async def update(self, entity: [[Entity]], /, patch: dict[str, Any]) -> [[Entity]]: ...
+
+    @abstractmethod
+    async def soft_delete(self, entity: [[Entity]], /) -> None: ...
+
+    @abstractmethod
+    async def list_page(
+        self, *, search: str | None, limit: int, offset: int
+    ) -> tuple[list[[[Entity]]], int]: ...
+
+
+class SqlAlchemy[[Entity]]Repository(BaseRepository[[[Entity]]], Abstract[[Entity]]Repository):
+    _model = [[Entity]]
+
+    async def add(self, [[entity]]: [[Entity]]) -> [[Entity]]:
+        self._session.add([[entity]])
+        await self._session.flush()
+        await self._session.refresh([[entity]])
+        return [[entity]]
+
+    async def list_page(
+        self, *, search: str | None, limit: int, offset: int
+    ) -> tuple[list[[[Entity]]], int]:
+        conditions = [[[Entity]].deleted_at.is_(None)]
+        if search:
+            conditions.append(func.lower([[Entity]].name).contains(search.lower()))
+
+        total = await self._session.scalar(
+            select(func.count()).select_from([[Entity]]).where(*conditions)
+        )
+        statement = (
+            select([[Entity]])
+            .where(*conditions)
+            .order_by(func.lower([[Entity]].name), [[Entity]].id)
+            .limit(limit)
+            .offset(offset)
+        )
+        rows = list(await self._session.scalars(statement))
+        return rows, total or 0

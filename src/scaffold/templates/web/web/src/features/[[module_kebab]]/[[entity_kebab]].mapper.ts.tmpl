@@ -1,0 +1,33 @@
+import type {
+  Create[[Entity]]Payload,
+  [[Entity]]Dto,
+  Update[[Entity]]Payload,
+} from "@/features/[[module_kebab]]/[[entity_kebab]].dto";
+import type {
+  [[Entity]],
+  [[Entity]]Changes,
+  [[Entity]]Draft,
+} from "@/features/[[module_kebab]]/types";
+
+export function to[[Entity]]([[entityCamel]]Dto: [[Entity]]Dto): [[Entity]] {
+  return {
+    id: [[entityCamel]]Dto.id,
+    name: [[entityCamel]]Dto.name,
+    description: [[entityCamel]]Dto.description,
+  };
+}
+
+export function toCreate[[Entity]]Payload(draft: [[Entity]]Draft): Create[[Entity]]Payload {
+  return { name: draft.name, description: draft.description };
+}
+
+/**
+ * Only the keys present are sent: the PATCH applies exactly the fields set, so
+ * an absent key keeps its value and an explicit `null` clears it.
+ */
+export function toUpdate[[Entity]]Payload(changes: [[Entity]]Changes): Update[[Entity]]Payload {
+  const payload: Update[[Entity]]Payload = {};
+  if (changes.name !== undefined) payload.name = changes.name;
+  if (changes.description !== undefined) payload.description = changes.description;
+  return payload;
+}

@@ -1,0 +1,93 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { SearchLg } from "@untitledui/icons";
+import { z } from "zod";
+import {
+  Create[[Entity]]Dialog,
+  [[entityCamel]]ListQueryOptions,
+  [[Entities]]Table,
+  use[[Entities]],
+} from "@/features/[[module_kebab]]";
+import { PageHeader } from "@/shared/components/page-header";
+import { EmptyListState, LoadErrorState, RouteLoadingState } from "@/shared/components/route-state";
+import { PaginationCardMinimal } from "@/shared/components/ui/application/pagination/pagination";
+import { Input } from "@/shared/components/ui/base/input/input";
+
+/** The list's state lives in the URL, so a filtered page can be linked and reloaded. */
+const [[entityCamel]]ListSearchSchema = z.object({
+  page: z.number().int().min(1).default(1).catch(1),
+  perPage: z.number().int().min(1).max(100).default(10).catch(10),
+  search: z.string().default("").catch(""),
+});
+
+export const Route = createFileRoute("/[[entities_kebab]]/")({
+  validateSearch: [[entityCamel]]ListSearchSchema,
+  loaderDeps: ({ search }) => search,
+  // Prefetch only: the component renders loading and error itself (route states).
+  loader: ({ context: { queryClient }, deps }) =>
+    queryClient.prefetchQuery([[entityCamel]]ListQueryOptions(deps)),
+  component: [[Entities]]Page,
+});
+
+function [[Entities]]Page() {
+  const filters = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const { data: page, isPending, isError, error, refetch } = use[[Entities]](filters);
+
+  const setSearch = (search: string) =>
+    navigate({ search: (previous) => ({ ...previous, search, page: 1 }), replace: true });
+  const setPage = (pageNumber: number) =>
+    navigate({ search: (previous) => ({ ...previous, page: pageNumber }) });
+
+  return (
+    <>
+      <PageHeader
+        title="[[Entities_label]]"
+        actions={
+          <Create[[Entity]]Dialog
+            onCreated={([[entityCamel]]) =>
+              navigate({ to: "/[[entities_kebab]]/$[[entityCamel]]Id", params: { [[entityCamel]]Id: [[entityCamel]].id } })
+            }
+          />
+        }
+      />
+      <Input
+        aria-label="Search [[entities_label]]"
+        placeholder="Search by name"
+        icon={SearchLg}
+        value={filters.search}
+        onChange={setSearch}
+        className="max-w-sm"
+      />
+      {renderList()}
+    </>
+  );
+
+  function renderList() {
+    if (isPending) return <RouteLoadingState label="Loading [[entities_label]]" />;
+    if (isError) return <LoadErrorState error={error} onRetry={() => void refetch()} />;
+    if (page.items.length === 0) {
+      return filters.search ? (
+        <EmptyListState
+          title="No [[entities_label]] match"
+          description={`Nothing is named like "${filters.search}".`}
+        />
+      ) : (
+        <EmptyListState title="No [[entities_label]] yet" description="Create the first one." />
+      );
+    }
+    return (
+      <div className="overflow-hidden rounded-xl ring-1 ring-secondary">
+        <[[Entities]]Table [[entitiesCamel]]={page.items} />
+        <PaginationCardMinimal
+          page={page.page}
+          total={page.pageCount}
+          pageSize={page.perPage}
+          onPageChange={setPage}
+          onPageSizeChange={(perPage) =>
+            navigate({ search: (previous) => ({ ...previous, perPage, page: 1 }) })
+          }
+        />
+      </div>
+    );
+  }
+}

@@ -109,8 +109,9 @@ def register_all_orm_mappings() -> None:
     Without it, Alembic autogenerate would miss every imperatively-mapped
     table. Safe to call repeatedly: imports are idempotent.
 
-    Add one line per new module here.
+    Add one line per new module here (``just new-module`` does).
     """
     import api.catalog.adapters.orm  # noqa: F401  (registers imperative mappings)
     import api.eventing.adapters.orm  # noqa: F401
     import api.ordering.adapters.orm  # noqa: F401
+    # [new-module:orm]

@@ -1,0 +1,11 @@
+"""``[[module]]``'s event handlers: none yet.
+
+Subscribe with ``@events.handle(SomeEvent)`` (``docs/eventing.md``); the
+composition root collects ``events`` (``api.entrypoints.eventing``).
+"""
+
+from __future__ import annotations
+
+from api.shared.infrastructure.subscriptions import EventHandlers
+
+events = EventHandlers(consumer="[[module]]")

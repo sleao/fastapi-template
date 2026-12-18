@@ -27,3 +27,4 @@ def new_uuid() -> UUID:
 ProductId: TypeAlias = UUID
 OrderId: TypeAlias = UUID
 CustomerId: TypeAlias = UUID
+# [new-module:ids]

@@ -30,6 +30,9 @@ def get_ordering_settings() -> OrderingSettings:  # pragma: no cover
     return OrderingSettings()
 
 
+# [new-module:settings]
+
+
 @lru_cache
 def get_root_config() -> Config:  # pragma: no cover
     return Config()

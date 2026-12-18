@@ -1,0 +1,43 @@
+import { Plus } from "@untitledui/icons";
+import { useState } from "react";
+import { [[Entity]]Form } from "@/features/[[module_kebab]]/components/[[entity_kebab]]-form";
+import { EMPTY_[[ENTITY]]_FORM } from "@/features/[[module_kebab]]/[[entity_kebab]].schema";
+import { useCreate[[Entity]] } from "@/features/[[module_kebab]]/[[entity_kebab]].queries";
+import type { [[Entity]] } from "@/features/[[module_kebab]]/types";
+import { Dialog, DialogTrigger, Modal, ModalOverlay } from "@/shared/components/ui/application/modals/modal";
+import { Button } from "@/shared/components/ui/base/buttons/button";
+
+/** "New [[entity_label]]": a button that opens the form in a modal. */
+export function Create[[Entity]]Dialog({ onCreated }: { onCreated?: ([[entityCamel]]: [[Entity]]) => void }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const { mutateAsync: create[[Entity]], error, reset } = useCreate[[Entity]]();
+
+  return (
+    <DialogTrigger
+      isOpen={isOpen}
+      onOpenChange={(nextIsOpen) => {
+        setIsOpen(nextIsOpen);
+        if (!nextIsOpen) reset();
+      }}
+    >
+      <Button iconLeading={Plus}>New [[entity_label]]</Button>
+      <ModalOverlay isDismissable>
+        <Modal className="max-w-lg">
+          <Dialog aria-label="New [[entity_label]]" className="flex flex-col gap-5 p-6">
+            <h2 className="text-lg font-semibold text-primary">New [[entity_label]]</h2>
+            <[[Entity]]Form
+              defaultValues={EMPTY_[[ENTITY]]_FORM}
+              submitLabel="Create [[entity_label]]"
+              error={error}
+              onSubmit={async (draft) => {
+                const [[entityCamel]] = await create[[Entity]](draft);
+                setIsOpen(false);
+                onCreated?.([[entityCamel]]);
+              }}
+            />
+          </Dialog>
+        </Modal>
+      </ModalOverlay>
+    </DialogTrigger>
+  );
+}

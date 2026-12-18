@@ -28,6 +28,14 @@ Each module is a `domain → adapters → service_layer → entrypoints` stack.
 | `migrations/env.py` | Alembic env — calls `register_all_orm_mappings()` |
 | `src/api/entrypoints/openapi.py` | Prints the OpenAPI document; `just api-types` turns it into the frontend's types |
 
+## Scaffolding
+
+| Path | Purpose |
+| --- | --- |
+| `src/scaffold/` | `just new-module`: names, template rendering, wiring at `[new-module:<slot>]` markers |
+| `src/scaffold/templates/{backend,web}/` | The generated module's files (`[[token]]` placeholders) |
+| `src/scaffold/edits.py` | Every place a module gets listed, as data |
+
 ## Frontend (`web/`, see `docs/frontend.md`)
 
 | Path | Purpose |

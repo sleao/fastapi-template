@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     )
     from api.ordering.adapters.repositories import AbstractOrderRepository
     from api.shared.domain.events import Event
+    # [new-module:uow-type-imports]
 
 
 class AbstractUnitOfWork(AbstractAsyncContextManager["AbstractUnitOfWork"]):
@@ -55,6 +56,7 @@ class AbstractUnitOfWork(AbstractAsyncContextManager["AbstractUnitOfWork"]):
     # ── Module repositories (one attribute per module aggregate) ──
     catalog_products: "AbstractProductRepository"
     ordering_orders: "AbstractOrderRepository"
+    # [new-module:uow-slots]
 
     # ── Eventing: the outbox, and what each consumer handled or failed to ──
     eventing_outbox: "AbstractOutboxRepository"
@@ -126,6 +128,7 @@ class SqlAlchemyUnitOfWork(AbstractUnitOfWork):
             SqlAlchemyProcessedRepository,
         )
         from api.ordering.adapters.repositories import SqlAlchemyOrderRepository
+        # [new-module:uow-imports]
 
         self._session = self._session_factory()
         self.collected_events = []
@@ -133,6 +136,7 @@ class SqlAlchemyUnitOfWork(AbstractUnitOfWork):
             self._session
         )
         self.ordering_orders: SqlAlchemyOrderRepository = SqlAlchemyOrderRepository(self._session)
+        # [new-module:uow-repositories]
         self.eventing_outbox = SqlAlchemyOutboxRepository(self._session)
         self.eventing_processed = SqlAlchemyProcessedRepository(self._session)
         self.eventing_failures = SqlAlchemyFailureRepository(self._session)

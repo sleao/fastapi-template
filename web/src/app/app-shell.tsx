@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 const NAVIGATION = [
   { to: "/products", label: "Products" },
   { to: "/orders", label: "Orders" },
+  // [new-module:nav]
 ] as const;
 
 /** The frame around every page: top navigation and a centred content column. */

@@ -1,0 +1,17 @@
+import { [[Entity]]Form } from "@/features/[[module_kebab]]/components/[[entity_kebab]]-form";
+import { to[[Entity]]FormValues } from "@/features/[[module_kebab]]/[[entity_kebab]].schema";
+import { useUpdate[[Entity]] } from "@/features/[[module_kebab]]/[[entity_kebab]].queries";
+import type { [[Entity]] } from "@/features/[[module_kebab]]/types";
+
+/** The [[entity_label]]'s editable fields, saved with a PATCH. */
+export function Edit[[Entity]]Form({ [[entityCamel]] }: { [[entityCamel]]: [[Entity]] }) {
+  const { mutateAsync: update[[Entity]], error } = useUpdate[[Entity]]([[entityCamel]].id);
+  return (
+    <[[Entity]]Form
+      defaultValues={to[[Entity]]FormValues([[entityCamel]])}
+      submitLabel="Save changes"
+      error={error}
+      onSubmit={(draft) => update[[Entity]](draft)}
+    />
+  );
+}

@@ -1,0 +1,47 @@
+"""``[[module]]`` write handlers: ``async def <name>(command, unit_of_work) -> result``.
+
+Each opens the unit of work, works through repositories, appends the events it
+emits to ``unit_of_work.collected_events`` and commits. They raise
+``DomainError`` subclasses; never ``fastapi``, never an ``AsyncSession``.
+"""
+
+from __future__ import annotations
+
+from api.[[module]].domain.commands import Create[[Entity]], Delete[[Entity]], Update[[Entity]]
+from api.[[module]].domain.errors import [[Entity]]NotFoundError
+from api.[[module]].domain.events._private import [[Entity]]Created
+from api.[[module]].domain.models import [[Entity]]
+from api.shared.domain.patches import build_patch
+from api.shared.infrastructure.unit_of_work import AbstractUnitOfWork
+
+
+async def create_[[entity]](command: Create[[Entity]], unit_of_work: AbstractUnitOfWork) -> [[Entity]]:
+    async with unit_of_work:
+        [[entity]] = await unit_of_work.[[module]]_[[entities]].add(
+            [[Entity]](name=command.name, description=command.description)
+        )
+        unit_of_work.collected_events.append([[Entity]]Created([[entity]]_id=[[entity]].id))
+        await unit_of_work.commit()
+        return [[entity]]
+
+
+async def update_[[entity]](command: Update[[Entity]], unit_of_work: AbstractUnitOfWork) -> [[Entity]]:
+    async with unit_of_work:
+        [[entity]] = await unit_of_work.[[module]]_[[entities]].get_by_id(command.[[entity]]_id)
+        if [[entity]] is None:
+            raise [[Entity]]NotFoundError(command.[[entity]]_id)
+
+        patch = build_patch(command, ignore=("[[entity]]_id",))
+        updated = await unit_of_work.[[module]]_[[entities]].update([[entity]], patch)
+        await unit_of_work.commit()
+        return updated
+
+
+async def delete_[[entity]](command: Delete[[Entity]], unit_of_work: AbstractUnitOfWork) -> None:
+    async with unit_of_work:
+        [[entity]] = await unit_of_work.[[module]]_[[entities]].get_by_id(command.[[entity]]_id)
+        if [[entity]] is None:
+            raise [[Entity]]NotFoundError(command.[[entity]]_id)
+
+        await unit_of_work.[[module]]_[[entities]].soft_delete([[entity]])
+        await unit_of_work.commit()

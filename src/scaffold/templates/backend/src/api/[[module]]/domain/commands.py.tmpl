@@ -1,0 +1,28 @@
+"""``[[module]]`` commands: frozen dataclasses passed into service-layer handlers."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from api.shared.domain.identifiers import [[Entity]]Id
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Create[[Entity]]:
+    name: str
+    description: str | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Update[[Entity]]:
+    [[entity]]_id: [[Entity]]Id
+    name: str | None = None
+    description: str | None = None
+    # Names the client actually sent (the request's ``model_fields_set``), so
+    # the handler tells an omitted field from one explicitly set to null.
+    fields_set: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Delete[[Entity]]:
+    [[entity]]_id: [[Entity]]Id

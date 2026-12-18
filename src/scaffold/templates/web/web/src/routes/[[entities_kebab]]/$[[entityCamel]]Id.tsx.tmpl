@@ -1,0 +1,64 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+  Delete[[Entity]]Button,
+  Edit[[Entity]]Form,
+  [[entityCamel]]QueryOptions,
+  use[[Entity]],
+} from "@/features/[[module_kebab]]";
+import { isNotFoundError } from "@/shared/api/api-error";
+import { PageHeader } from "@/shared/components/page-header";
+import {
+  LoadErrorState,
+  RouteLoadingState,
+  RouteNotFoundState,
+} from "@/shared/components/route-state";
+import { Button } from "@/shared/components/ui/base/buttons/button";
+
+export const Route = createFileRoute("/[[entities_kebab]]/$[[entityCamel]]Id")({
+  loader: ({ context: { queryClient }, params }) =>
+    queryClient.prefetchQuery([[entityCamel]]QueryOptions(params.[[entityCamel]]Id)),
+  component: [[Entity]]Page,
+});
+
+function [[Entity]]Page() {
+  const { [[entityCamel]]Id } = Route.useParams();
+  const navigate = useNavigate();
+  const { data: [[entityCamel]], isPending, isError, error, refetch } = use[[Entity]]([[entityCamel]]Id);
+
+  if (isPending) return <RouteLoadingState label="Loading [[entity_label]]" />;
+  if (isError) {
+    // Tell "does not exist" from "failed to load": a 500 is not a missing record.
+    return isNotFoundError(error) ? (
+      <RouteNotFoundState
+        title="[[Entity_label]] not found"
+        backHref="/[[entities_kebab]]"
+        backLabel="All [[entities_label]]"
+      />
+    ) : (
+      <LoadErrorState error={error} onRetry={() => void refetch()} />
+    );
+  }
+
+  return (
+    <>
+      <PageHeader
+        title={[[entityCamel]].name}
+        actions={
+          <>
+            <Button color="secondary" href="/[[entities_kebab]]">
+              Back
+            </Button>
+            <Delete[[Entity]]Button
+              [[entityCamel]]={[[entityCamel]]}
+              onDeleted={() => void navigate({ to: "/[[entities_kebab]]" })}
+            />
+          </>
+        }
+      />
+      <section className="max-w-xl">
+        {/* Keyed by id so navigating to another [[entity_label]] starts a fresh form. */}
+        <Edit[[Entity]]Form key={[[entityCamel]].id} [[entityCamel]]={[[entityCamel]]} />
+      </section>
+    </>
+  );
+}

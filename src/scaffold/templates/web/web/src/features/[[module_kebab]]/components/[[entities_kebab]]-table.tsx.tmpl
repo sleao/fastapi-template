@@ -1,0 +1,24 @@
+import type { [[Entity]] } from "@/features/[[module_kebab]]/types";
+import { Table } from "@/shared/components/ui/application/table/table";
+
+/** The [[entity_label]] list. A row opens the [[entity_label]]. */
+export function [[Entities]]Table({ [[entitiesCamel]] }: { [[entitiesCamel]]: [[Entity]][] }) {
+  return (
+    <Table aria-label="[[Entities_label]]">
+      <Table.Header>
+        <Table.Head id="name" label="Name" isRowHeader />
+        <Table.Head id="description" label="Description" className="max-md:hidden" />
+      </Table.Header>
+      <Table.Body items={[[entitiesCamel]]}>
+        {([[entityCamel]]) => (
+          <Table.Row id={[[entityCamel]].id} href={`/[[entities_kebab]]/${[[entityCamel]].id}`}>
+            <Table.Cell className="font-medium text-primary">{[[entityCamel]].name}</Table.Cell>
+            <Table.Cell className="max-w-md truncate max-md:hidden">
+              {[[entityCamel]].description}
+            </Table.Cell>
+          </Table.Row>
+        )}
+      </Table.Body>
+    </Table>
+  );
+}

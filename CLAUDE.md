@@ -48,6 +48,8 @@ just api-types          # Regenerate web/src/shared/api/schema.gen.ts after an A
 just lint-web           # ESLint + tsc + dependency-cruiser contracts
 just test-web           # Vitest
 just check              # Every gate, back and front
+just new-module <module> <entity>  # Generate a module, API and web (see below)
+just scaffold-check     # Generate a module in a throwaway copy and run `just check` on it
 ```
 
 ## Architecture
@@ -151,25 +153,26 @@ load from `.claude/rules/web-*.md`.
 
 ## Adding a new module
 
-1. `mkdir -p src/api/<module>/{domain,adapters,service_layer,entrypoints}` (+ `__init__.py`).
-2. `domain/`: `models.py`, `commands.py`, `events/{__init__,public,_private}.py`,
-   `errors.py`, `enums.py`.
-3. `adapters/`: `orm.py` (Table + `map_imperatively`) and `repositories.py`
-   (ABC + SQLAlchemy impl). Add the module to `register_all_orm_mappings()`.
-4. `service_layer/`: `commands.py` + `queries.py` (`(…, unit_of_work) -> result`).
-5. `entrypoints/`: `api.py` (router), `schemas.py`, `event_handlers.py`
-   (`events = EventHandlers(consumer="<module>")`), optional `dependencies.py`.
-   Add `settings.py`.
-6. Add a repo slot to `SqlAlchemyUnitOfWork._enter` + `AbstractUnitOfWork`.
-7. Wire it: `include_router` in `create_app()`, and its `events` in
-   `api/entrypoints/eventing.py::EVENT_HANDLERS`.
-8. Add the module to the `import-linter` `independence` + `layers` contracts,
-   the `domain`/`service_layer` forbidden contracts, and the "Business modules
-   don't know the task queue" contract in `pyproject.toml`.
-9. Tests under `tests/<module>/{domain,adapters,service_layer,rest}/`.
-10. Run `just lint-imports` and `just arch-test`.
-11. Frontend: `just api-types`, then the feature in `web/src/features/<module>/`
-    ("Adding a feature" in `docs/frontend.md`).
+Generate it; build modules by hand only when the generator can't express them.
+
+```
+just new-module <module> <entity> [--plural <entities>]   # e.g. bookings reservation
+just create-migration "add <module>" && just apply-migration
+```
+
+It writes a working module: one aggregate (`name`, `description`), CRUD over
+`/<entities>`, a private `<Entity>Created` event, tests at every layer, and,
+when `web/` exists, its feature and list/detail pages. It connects it
+everywhere a module is listed (`register_all_orm_mappings()`, the unit of
+work, `create_app()`, `EVENT_HANDLERS`, root settings, the `import-linter`
+contracts, `tests/fakes.py`, `tests/factory.py`, the web navigation and MSW
+defaults), then regenerates the API types and the route tree. From there,
+shape the aggregate: fields, invariants as domain methods, events.
+
+The connection points are `[new-module:<slot>]` comments in those files; keep
+them. A new place that must list every module gets a marker there and an entry
+in `src/scaffold/edits.py`; `just scaffold-check` proves a generated module
+still passes `just check`.
 
 ## Tests
 

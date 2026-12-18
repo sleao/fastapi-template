@@ -8,4 +8,5 @@ import { buildPageMeta } from "@/test/fixtures";
 export const handlers = [
   http.get("*/api/v1/products", () => HttpResponse.json({ items: [], meta: buildPageMeta(0) })),
   http.get("*/api/v1/orders", () => HttpResponse.json({ items: [] })),
+  // [new-module:msw-handlers]
 ];

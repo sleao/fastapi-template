@@ -1,0 +1,26 @@
+import { useDelete[[Entity]] } from "@/features/[[module_kebab]]/[[entity_kebab]].queries";
+import type { [[Entity]] } from "@/features/[[module_kebab]]/types";
+import { ErrorMessage } from "@/shared/components/error-message";
+import { Button } from "@/shared/components/ui/base/buttons/button";
+
+interface Delete[[Entity]]ButtonProps {
+  [[entityCamel]]: [[Entity]];
+  /** Where to go once it is gone: its page no longer exists. */
+  onDeleted: () => void;
+}
+
+export function Delete[[Entity]]Button({ [[entityCamel]], onDeleted }: Delete[[Entity]]ButtonProps) {
+  const { mutate: delete[[Entity]], isPending, error } = useDelete[[Entity]]([[entityCamel]].id);
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <Button
+        color="secondary-destructive"
+        isLoading={isPending}
+        onClick={() => delete[[Entity]](undefined, { onSuccess: onDeleted })}
+      >
+        Delete
+      </Button>
+      <ErrorMessage error={error} />
+    </div>
+  );
+}

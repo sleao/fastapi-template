@@ -1,0 +1,65 @@
+import { http, HttpResponse } from "msw";
+import { build[[Entity]]Dto, buildPageMeta } from "@/test/fixtures";
+import { server } from "@/test/msw/server";
+import { renderRoute, screen, userEvent } from "@/test/render";
+
+describe("/[[entities_kebab]]", () => {
+  it("lists the [[entities_label]]", async () => {
+    server.use(
+      http.get("*/api/v1/[[entities_kebab]]", () =>
+        HttpResponse.json({ items: [build[[Entity]]Dto({ name: "First" })], meta: buildPageMeta(1) }),
+      ),
+    );
+
+    renderRoute("/[[entities_kebab]]");
+
+    expect(await screen.findByText("First")).toBeInTheDocument();
+  });
+
+  it("says there are none yet instead of showing an empty table", async () => {
+    renderRoute("/[[entities_kebab]]");
+
+    expect(await screen.findByText("No [[entities_label]] yet")).toBeInTheDocument();
+  });
+
+  it("offers a retry when the list fails to load", async () => {
+    server.use(
+      http.get("*/api/v1/[[entities_kebab]]", () =>
+        HttpResponse.json({ detail: "Boom" }, { status: 500 }),
+      ),
+    );
+
+    renderRoute("/[[entities_kebab]]");
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+});
+
+describe("/[[entities_kebab]]/$[[entityCamel]]Id", () => {
+  it("tells a missing [[entity_label]] apart from a failed load", async () => {
+    server.use(
+      http.get("*/api/v1/[[entities_kebab]]/:[[entityCamel]]Id", () =>
+        HttpResponse.json({ detail: "[[Entity_label]] not found" }, { status: 404 }),
+      ),
+    );
+
+    renderRoute("/[[entities_kebab]]/does-not-exist");
+
+    expect(await screen.findByText("[[Entity_label]] not found")).toBeInTheDocument();
+  });
+
+  it("goes back to the list once deleted", async () => {
+    const [[entityCamel]] = build[[Entity]]Dto({ name: "Doomed" });
+    server.use(
+      http.get(`*/api/v1/[[entities_kebab]]/${[[entityCamel]].id}`, () => HttpResponse.json([[entityCamel]])),
+      http.delete(`*/api/v1/[[entities_kebab]]/${[[entityCamel]].id}`, () => new HttpResponse(null, { status: 204 })),
+    );
+    const user = userEvent.setup();
+
+    const { router } = renderRoute(`/[[entities_kebab]]/${[[entityCamel]].id}`);
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("No [[entities_label]] yet")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/[[entities_kebab]]");
+  });
+});

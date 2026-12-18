@@ -89,6 +89,9 @@ class FakeOrderRepository(AbstractOrderRepository):
         ]
 
 
+# [new-module:fake-repositories]
+
+
 class FakeOutboxRepository(AbstractOutboxRepository):
     """Holds the committed events themselves, so tests can assert on them."""
 
@@ -180,6 +183,7 @@ class FakeUnitOfWork(AbstractUnitOfWork):
         *,
         products: list[Product] | None = None,
         orders: list[Order] | None = None,
+        # [new-module:fake-uow-parameters]
     ) -> None:
         self._depth = 0
         self.committed = False
@@ -187,6 +191,7 @@ class FakeUnitOfWork(AbstractUnitOfWork):
         self.collected_events = []
         self.catalog_products = FakeProductRepository(products)
         self.ordering_orders = FakeOrderRepository(orders)
+        # [new-module:fake-uow-repositories]
         self.eventing_outbox = FakeOutboxRepository()
         self.eventing_processed = FakeProcessedRepository()
         self.eventing_failures = FakeFailureRepository()

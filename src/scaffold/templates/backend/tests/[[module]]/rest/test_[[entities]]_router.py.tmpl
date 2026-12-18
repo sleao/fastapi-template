@@ -1,0 +1,82 @@
+"""Router tests for ``/[[entities_kebab]]`` through the FastAPI TestClient.
+
+The unit of work and the current user are dependency overrides, so the whole
+parse → command → handler → schema path runs on the in-memory UoW.
+"""
+
+from __future__ import annotations
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from api.[[module]].entrypoints.api import router as [[module]]_router
+from api.entrypoints._error_handlers import register_domain_error_handlers
+from api.shared.infrastructure.auth import get_current_user
+from api.shared.infrastructure.dependencies import get_unit_of_work
+from tests.factory import create_[[entity]], create_user_identity
+from tests.fakes import FakeUnitOfWork
+
+UNKNOWN_ID = "00000000-0000-0000-0000-0000000000ff"
+
+
+@pytest.fixture
+def unit_of_work() -> FakeUnitOfWork:
+    return FakeUnitOfWork([[entities]]=[create_[[entity]](name="Seed")])
+
+
+def build_app(unit_of_work: FakeUnitOfWork, *, authenticated: bool = True) -> FastAPI:
+    app = FastAPI()
+    register_domain_error_handlers(app)
+    app.include_router([[module]]_router)
+    app.dependency_overrides[get_unit_of_work] = lambda: unit_of_work
+    if authenticated:
+        app.dependency_overrides[get_current_user] = lambda: create_user_identity()
+    return app
+
+
+@pytest.fixture
+def client(unit_of_work: FakeUnitOfWork) -> TestClient:
+    return TestClient(build_app(unit_of_work))
+
+
+class TestAuthentication:
+    def test_missing_token_is_401(self, unit_of_work: FakeUnitOfWork) -> None:
+        response = TestClient(build_app(unit_of_work, authenticated=False)).get(
+            "/[[entities_kebab]]"
+        )
+        assert response.status_code == 401
+
+
+class TestCreate[[Entity]]:
+    def test_returns_201_in_camel_case(self, client: TestClient) -> None:
+        response = client.post("/[[entities_kebab]]", json={"name": "New one"})
+
+        assert response.status_code == 201
+        assert response.json()["name"] == "New one"
+        assert response.json()["description"] is None
+
+    def test_blank_name_is_422(self, client: TestClient) -> None:
+        assert client.post("/[[entities_kebab]]", json={"name": ""}).status_code == 422
+
+
+class TestList[[Entities]]:
+    def test_pages_with_meta(self, client: TestClient) -> None:
+        body = client.get("/[[entities_kebab]]", params={"perPage": 5}).json()
+
+        assert [item["name"] for item in body["items"]] == ["Seed"]
+        assert body["meta"]["perPage"] == 5
+        assert body["meta"]["total"] == 1
+
+
+class TestGet[[Entity]]:
+    def test_unknown_id_is_404(self, client: TestClient) -> None:
+        assert client.get(f"/[[entities_kebab]]/{UNKNOWN_ID}").status_code == 404
+
+
+class TestDelete[[Entity]]:
+    def test_returns_204_then_404(self, client: TestClient) -> None:
+        [[entity]]_id = client.get("/[[entities_kebab]]").json()["items"][0]["id"]
+
+        assert client.delete(f"/[[entities_kebab]]/{[[entity]]_id}").status_code == 204
+        assert client.get(f"/[[entities_kebab]]/{[[entity]]_id}").status_code == 404

@@ -24,6 +24,28 @@ dev-web:
 install-web:
     cd web && pnpm install
 
+# ── scaffolding ──
+[doc('Add a business module, API and web: just new-module bookings reservation [--plural reservations].')]
+new-module module entity *flags:
+    PYTHONPATH=src uv run python -m scaffold new-module {{module}} {{entity}} {{flags}}
+    uv run ruff check --fix --quiet src tests
+    uv run ruff format --quiet src tests
+    if [ -f web/package.json ]; then just api-types && cd web && pnpm routes && pnpm lint:fix; fi
+    @echo "Next: just create-migration \"add {{module}}\" && just apply-migration"
+
+[doc('Generate a module in a throwaway copy of this repository and run every gate on it.')]
+scaffold-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    copy=$(mktemp -d)
+    trap 'rm -rf "$copy"' EXIT
+    rsync -a --files-from=<(git ls-files --cached --others --exclude-standard) ./ "$copy/"
+    cd "$copy"
+    if [ -f web/package.json ]; then (cd web && pnpm install --frozen-lockfile --prefer-offline --silent); fi
+    # Multi-word names, so every casing (stock-items, stockItem, StockItem) is exercised.
+    just new-module stock_control stock_item
+    just check
+
 # ── docker / database ──
 [doc('Start PostgreSQL 17 in Docker.')]
 db:

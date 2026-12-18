@@ -148,11 +148,20 @@ in `api/shared/infrastructure/auth.py`; wire the real provider in both places.
 
 ## Adding a feature (for a new backend module)
 
-1. Build the backend module and run `just api-types`.
+`just new-module <module> <entity>` writes the backend module and its feature
+together: `types.ts`, dto, mapper, schema, queries, the table, form, create
+dialog, edit form and delete button, `index.ts`, the list and detail pages
+under `routes/<entities>/`, their tests, a navigation entry, a default MSW
+handler and a `build<Entity>Dto` fixture. Its templates live in
+`src/scaffold/templates/web/`.
+
+By hand, for a feature over an existing module:
+
+1. `just api-types` after the backend routes exist.
 2. `mkdir -p web/src/features/<module>/components` with `types.ts`,
    `<entity>.dto.ts`, `<entity>.mapper.ts`, `<entity>.queries.ts`, `index.ts`
    (plus `<entity>.schema.ts` when it has a form).
-3. Add the pages under `web/src/routes/<path>/` and a link in
+3. The pages under `web/src/routes/<path>/`, then `pnpm routes`, and a link in
    `app/app-shell.tsx`.
 4. Tests: mapper and schema units, a queries test, a route test.
 5. `just lint-web` and `just test-web`.

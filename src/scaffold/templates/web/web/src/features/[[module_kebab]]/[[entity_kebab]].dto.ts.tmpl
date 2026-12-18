@@ -1,0 +1,9 @@
+/**
+ * [[module]]'s wire types, straight from the generated OpenAPI schema
+ * (`just api-types`). Only this feature's mapper and queries import them.
+ */
+import type { components } from "@/shared/api/schema.gen";
+
+export type [[Entity]]Dto = components["schemas"]["[[Entity]]Response"];
+export type Create[[Entity]]Payload = components["schemas"]["Create[[Entity]]Request"];
+export type Update[[Entity]]Payload = components["schemas"]["Update[[Entity]]Request"];

@@ -1,0 +1,28 @@
+import {
+  EMPTY_[[ENTITY]]_FORM,
+  [[entityCamel]]FormSchema,
+  to[[Entity]]Draft,
+} from "@/features/[[module_kebab]]/[[entity_kebab]].schema";
+
+describe("[[entityCamel]]FormSchema", () => {
+  it("accepts a name", () => {
+    const values = { ...EMPTY_[[ENTITY]]_FORM, name: "First" };
+
+    expect([[entityCamel]]FormSchema.safeParse(values).success).toBe(true);
+  });
+
+  it("rejects a blank name", () => {
+    const values = { ...EMPTY_[[ENTITY]]_FORM, name: "   " };
+
+    expect([[entityCamel]]FormSchema.safeParse(values).success).toBe(false);
+  });
+});
+
+describe("to[[Entity]]Draft", () => {
+  it("trims the name and turns a blank description into null", () => {
+    expect(to[[Entity]]Draft({ name: " First ", description: "  " })).toEqual({
+      name: "First",
+      description: null,
+    });
+  });
+});

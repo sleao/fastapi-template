@@ -1,0 +1,15 @@
+"""``[[module]]`` domain errors: subclasses of the shared ``DomainError`` bases.
+
+The composition root translates each base to its HTTP status.
+"""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from api.shared.domain.errors import NotFoundError
+
+
+class [[Entity]]NotFoundError(NotFoundError):
+    def __init__(self, [[entity]]_id: UUID) -> None:
+        super().__init__(f"[[Entity_label]] {[[entity]]_id} not found")

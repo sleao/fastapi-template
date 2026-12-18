@@ -1,0 +1,88 @@
+"""``[[module]]`` HTTP routes: ``/[[entities_kebab]]``.
+
+Thin: parse the request, build a ``Command`` (writes) or query params (reads),
+call the service-layer handler with the injected unit of work, serialise
+through ``schemas.py``. Domain errors are translated centrally.
+"""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, status
+
+from api.[[module]].domain.commands import Create[[Entity]], Delete[[Entity]], Update[[Entity]]
+from api.[[module]].entrypoints.schemas import (
+    Create[[Entity]]Request,
+    [[Entity]]ListResponse,
+    [[Entity]]Response,
+    Update[[Entity]]Request,
+)
+from api.[[module]].service_layer import commands, queries
+from api.shared.entrypoints.schemas import PaginationParams
+from api.shared.infrastructure.auth import CurrentUserDep
+from api.shared.infrastructure.dependencies import UnitOfWorkDep
+
+router = APIRouter(prefix="/[[entities_kebab]]", tags=["[[entities_kebab]]"])
+
+
+@router.post("", response_model=[[Entity]]Response, status_code=status.HTTP_201_CREATED)
+async def create_[[entity]](
+    body: Create[[Entity]]Request,
+    unit_of_work: UnitOfWorkDep,
+    _user: CurrentUserDep,
+) -> [[Entity]]Response:
+    command = Create[[Entity]](name=body.name, description=body.description)
+    [[entity]] = await commands.create_[[entity]](command, unit_of_work)
+    return [[Entity]]Response.from_domain([[entity]])
+
+
+@router.get("", response_model=[[Entity]]ListResponse)
+async def list_[[entities]](
+    unit_of_work: UnitOfWorkDep,
+    _user: CurrentUserDep,
+    pagination: PaginationParams = Depends(),
+    search: str | None = Query(None, max_length=255),
+) -> [[Entity]]ListResponse:
+    [[entities]], total = await queries.list_[[entities]](
+        unit_of_work, search=search, limit=pagination.limit, offset=pagination.offset
+    )
+    return [[Entity]]ListResponse.from_page(
+        [[entities]], page=pagination.page, per_page=pagination.per_page, total=total
+    )
+
+
+@router.get("/{[[entity]]_id}", response_model=[[Entity]]Response)
+async def get_[[entity]](
+    [[entity]]_id: UUID,
+    unit_of_work: UnitOfWorkDep,
+    _user: CurrentUserDep,
+) -> [[Entity]]Response:
+    [[entity]] = await queries.get_[[entity]]([[entity]]_id, unit_of_work)
+    return [[Entity]]Response.from_domain([[entity]])
+
+
+@router.patch("/{[[entity]]_id}", response_model=[[Entity]]Response)
+async def update_[[entity]](
+    [[entity]]_id: UUID,
+    body: Update[[Entity]]Request,
+    unit_of_work: UnitOfWorkDep,
+    _user: CurrentUserDep,
+) -> [[Entity]]Response:
+    command = Update[[Entity]](
+        [[entity]]_id=[[entity]]_id,
+        name=body.name,
+        description=body.description,
+        fields_set=frozenset(body.model_fields_set),
+    )
+    [[entity]] = await commands.update_[[entity]](command, unit_of_work)
+    return [[Entity]]Response.from_domain([[entity]])
+
+
+@router.delete("/{[[entity]]_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_[[entity]](
+    [[entity]]_id: UUID,
+    unit_of_work: UnitOfWorkDep,
+    _user: CurrentUserDep,
+) -> None:
+    await commands.delete_[[entity]](Delete[[Entity]]([[entity]]_id=[[entity]]_id), unit_of_work)

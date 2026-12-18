@@ -1,0 +1,26 @@
+/**
+ * The [[module]] domain on the frontend: what the screens reason about.
+ * Plain TypeScript (dependency-cruiser: domain-types-are-pure); the mapper
+ * builds these from the API's DTOs.
+ */
+
+export interface [[Entity]] {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
+/** What creating a [[entity_label]] takes. */
+export interface [[Entity]]Draft {
+  name: string;
+  description: string | null;
+}
+
+/** A partial edit: only the keys present change. */
+export type [[Entity]]Changes = Partial<[[Entity]]Draft>;
+
+export interface [[Entity]]ListFilters {
+  page: number;
+  perPage: number;
+  search?: string;
+}

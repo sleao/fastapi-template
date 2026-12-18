@@ -1,0 +1,19 @@
+/**
+ * [[module]]'s public façade: the only file a route or another feature imports
+ * (dependency-cruiser: feature-through-facade, route-through-facade).
+ * Export here only what someone outside the feature needs.
+ */
+
+export type { [[Entity]] } from "@/features/[[module_kebab]]/types";
+
+export {
+  [[entityCamel]]ListQueryOptions,
+  [[entityCamel]]QueryOptions,
+  use[[Entity]],
+  use[[Entities]],
+} from "@/features/[[module_kebab]]/[[entity_kebab]].queries";
+
+export { Create[[Entity]]Dialog } from "@/features/[[module_kebab]]/components/create-[[entity_kebab]]-dialog";
+export { Delete[[Entity]]Button } from "@/features/[[module_kebab]]/components/delete-[[entity_kebab]]-button";
+export { Edit[[Entity]]Form } from "@/features/[[module_kebab]]/components/edit-[[entity_kebab]]-form";
+export { [[Entities]]Table } from "@/features/[[module_kebab]]/components/[[entities_kebab]]-table";

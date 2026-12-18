@@ -55,6 +55,9 @@ def create_order(
     )
 
 
+# [new-module:factories]
+
+
 def create_user_identity(*, email: str = "user@example.com") -> UserIdentity:
     return UserIdentity(id=uuid4(), email=email)
 

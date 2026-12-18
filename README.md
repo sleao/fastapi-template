@@ -117,15 +117,14 @@ eventing delivers it to ordering's handler after the commit, at least once.
 
 1. Rename the project in `pyproject.toml`; set `root_path`/title in
    `entrypoints/main.py`.
-2. Replace `catalog`/`ordering` with your own modules (see **"Adding a new
-   module"** in `CLAUDE.md` — it's a 10-step checklist the contracts verify).
+2. Replace `catalog`/`ordering` with your own modules:
+   `just new-module <module> <entity>` generates one (API, tests and web pages)
+   and connects it everywhere; see **"Adding a new module"** in `CLAUDE.md`.
 3. Wire real authentication in `shared/infrastructure/auth.py` (the shipped stub
    is dev-only and trusts any token).
    Its frontend half is `web/src/shared/auth/auth.ts`.
 4. Tighten `ALLOWED_ORIGINS` in `entrypoints/main.py`.
-5. Replace `web/src/features/{catalog,ordering}` and their routes with your
-   modules' features (`docs/frontend.md`, "Adding a feature").
-6. Keep `just check` green — it is your guardrail, back and front.
+5. Keep `just check` green — it is your guardrail, back and front.
 
 ## Learn more
 
@@ -136,6 +135,6 @@ eventing delivers it to ordering's handler after the commit, at least once.
 - `docs/eventing.md` — the outbox, inline and deferred handlers, the rules every
   handler holds, dead letters, and how to swap procrastinate for another
   transport.
-- `CLAUDE.md` — agent/contributor rules + the "add a module" checklist.
+- `CLAUDE.md` — agent/contributor rules + adding a module (`just new-module`).
 - `.claude/rules/` — focused rules per layer.
 - `INDEX.md` — one-screen repository map.

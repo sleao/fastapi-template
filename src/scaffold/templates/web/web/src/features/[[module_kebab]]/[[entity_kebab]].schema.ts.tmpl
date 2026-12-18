@@ -1,0 +1,25 @@
+import { z } from "zod";
+import type { [[Entity]], [[Entity]]Draft } from "@/features/[[module_kebab]]/types";
+
+/**
+ * The [[entity_label]] form: its Zod schema, its values (strings, as inputs hold
+ * them) and the pure conversions between those values and the domain.
+ */
+
+export const [[entityCamel]]FormSchema = z.object({
+  name: z.string().trim().min(1, "Enter a name").max(255, "Keep it under 255 characters"),
+  description: z.string().max(2000, "Keep it under 2000 characters"),
+});
+
+export type [[Entity]]FormValues = z.infer<typeof [[entityCamel]]FormSchema>;
+
+export const EMPTY_[[ENTITY]]_FORM: [[Entity]]FormValues = { name: "", description: "" };
+
+export function to[[Entity]]Draft(values: [[Entity]]FormValues): [[Entity]]Draft {
+  const description = values.description.trim();
+  return { name: values.name.trim(), description: description === "" ? null : description };
+}
+
+export function to[[Entity]]FormValues([[entityCamel]]: [[Entity]]): [[Entity]]FormValues {
+  return { name: [[entityCamel]].name, description: [[entityCamel]].description ?? "" };
+}

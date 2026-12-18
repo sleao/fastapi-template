@@ -1,0 +1,44 @@
+"""``[[module]]`` HTTP schemas: camelCase on the wire via ``BaseSchema``."""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from pydantic import Field
+
+from api.[[module]].domain.models import [[Entity]]
+from api.shared.entrypoints.schemas import BaseSchema, PaginationMeta
+
+
+class Create[[Entity]]Request(BaseSchema):
+    name: str = Field(min_length=1, max_length=255)
+    description: str | None = Field(default=None, max_length=2000)
+
+
+class Update[[Entity]]Request(BaseSchema):
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    description: str | None = Field(default=None, max_length=2000)
+
+
+class [[Entity]]Response(BaseSchema):
+    id: UUID
+    name: str
+    description: str | None
+
+    @classmethod
+    def from_domain(cls, [[entity]]: [[Entity]]) -> [[Entity]]Response:
+        return cls(id=[[entity]].id, name=[[entity]].name, description=[[entity]].description)
+
+
+class [[Entity]]ListResponse(BaseSchema):
+    items: list[[[Entity]]Response]
+    meta: PaginationMeta
+
+    @classmethod
+    def from_page(
+        cls, [[entities]]: list[[[Entity]]], *, page: int, per_page: int, total: int
+    ) -> [[Entity]]ListResponse:
+        return cls(
+            items=[[[Entity]]Response.from_domain([[entity]]) for [[entity]] in [[entities]]],
+            meta=PaginationMeta.build(page=page, per_page=per_page, total=total),
+        )
