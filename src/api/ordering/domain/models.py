@@ -10,11 +10,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from api.ordering.domain.enums import OrderStatus
 from api.shared.domain.errors import ConflictError
 from api.shared.domain.identifiers import new_uuid
+from api.shared.domain.patches import apply_patch as _apply_patch
 from api.shared.domain.time import utcnow
 
 
@@ -29,6 +31,9 @@ class Order:
     created_at: datetime = field(default_factory=utcnow)
     updated_at: datetime = field(default_factory=utcnow)
     deleted_at: datetime | None = None
+
+    def apply_patch(self, data: dict[str, Any]) -> None:
+        _apply_patch(self, data)
 
     @property
     def total_cents(self) -> int:
