@@ -26,6 +26,18 @@ Each module is a `domain → adapters → service_layer → entrypoints` stack.
 | `docs/eventing.md` | Events, handlers, the rules they hold, dead letters, swapping the transport |
 | `src/api/entrypoints/_error_handlers.py` | `DomainError → HTTP` translators |
 | `migrations/env.py` | Alembic env — calls `register_all_orm_mappings()` |
+| `src/api/entrypoints/openapi.py` | Prints the OpenAPI document; `just api-types` turns it into the frontend's types |
+
+## Frontend (`web/`, see `docs/frontend.md`)
+
+| Path | Purpose |
+| --- | --- |
+| `web/src/features/<module>/` | One per backend module; `index.ts` is its façade, `types.ts` its pure domain |
+| `web/src/routes/` | TanStack Router file routes (pages) |
+| `web/src/app/` | Router, providers, app shell |
+| `web/src/shared/api/` | Typed client, `ApiError`, query client, generated `schema.gen.ts` |
+| `web/src/shared/components/` | The app's composites; `ui/` is vendored Untitled UI (never edited) |
+| `web/.dependency-cruiser.cjs` | The frontend's import contracts |
 
 ## Tooling
 

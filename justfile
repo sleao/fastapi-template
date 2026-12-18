@@ -1,5 +1,5 @@
 # Modular-monolith FastAPI template — task runner.
-# Requires: Python 3.14+, uv, just, docker (for Postgres).
+# Requires: Python 3.14+, uv, just, docker (for Postgres); Node 22+ and pnpm for web/.
 set dotenv-load := true
 set shell := ["bash", "-cu"]
 
@@ -15,6 +15,14 @@ dev-api:
 [doc('Run the task worker on its own (set EVENTING_WORKER=off on the API).')]
 worker:
     PYTHONPATH=src uv run python -m api.entrypoints.worker
+
+[doc('Start the frontend dev server on port 5173 (proxies /api to the API on 8000).')]
+dev-web:
+    cd web && pnpm dev
+
+[doc('Install the frontend dependencies.')]
+install-web:
+    cd web && pnpm install
 
 # ── docker / database ──
 [doc('Start PostgreSQL 17 in Docker.')]
@@ -72,3 +80,42 @@ format:
 [doc('Run the import-linter architecture contracts.')]
 lint-imports:
     PYTHONPATH=src uv run lint-imports
+
+# ── frontend (web/) ──
+[doc('Regenerate web/src/shared/api/schema.gen.ts from the API (run after changing a route or schema).')]
+api-types:
+    just _generate-api-types web/src/shared/api/schema.gen.ts
+
+[doc('Fail if schema.gen.ts is stale: the API changed and `just api-types` was not run.')]
+api-types-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    generated=$(mktemp -t schema.XXXXXX)
+    trap 'rm -f "$generated"' EXIT
+    just _generate-api-types "$generated" >/dev/null
+    if ! diff -q "$generated" web/src/shared/api/schema.gen.ts >/dev/null; then
+        echo "web/src/shared/api/schema.gen.ts is stale: run 'just api-types'." >&2
+        exit 1
+    fi
+
+# The API's OpenAPI document (from its own Pydantic schemas) → TypeScript types at `output`.
+[private]
+_generate-api-types output:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    openapi_json=$(mktemp -t openapi.XXXXXX)
+    trap 'rm -f "$openapi_json"' EXIT
+    PYTHONPATH=src uv run python -m api.entrypoints.openapi > "$openapi_json"
+    output=$(cd "$(dirname '{{output}}')" && pwd)/$(basename '{{output}}')
+    cd web && pnpm exec openapi-typescript "$openapi_json" -o "$output"
+
+[doc('Run the frontend tests (Vitest); pass paths to scope them.')]
+test-web *args:
+    cd web && pnpm test {{args}}
+
+[doc('Run the frontend lint (ESLint + Prettier), typecheck and import contracts (dependency-cruiser).')]
+lint-web:
+    cd web && pnpm lint && pnpm typecheck && pnpm lint:boundaries
+
+[doc('Every gate, back and front: what CI runs.')]
+check: lint lint-imports test lint-web api-types-check test-web

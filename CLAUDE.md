@@ -2,9 +2,11 @@ This file provides guidance to Claude Code (claude.ai/code) and other AI agents
 working in this repository. These instructions OVERRIDE default behavior.
 
 This is a **bootstrap template**: a modular-monolith FastAPI app in the
-**cosmic-python** layout. Copy it, rename the example modules (`catalog`,
-`ordering`), and build your own. The architecture is enforced by tooling
-(`import-linter` + `tests/architecture/`), so the rules below are checkable, not
+**cosmic-python** layout, with a React frontend in `web/` laid out the same way
+(one feature per backend module). Copy it, rename the example modules
+(`catalog`, `ordering`), and build your own. The architecture is enforced by
+tooling (`import-linter` + `tests/architecture/` on the backend,
+`dependency-cruiser` on the frontend), so the rules below are checkable, not
 just advisory.
 
 ## Hard Rules
@@ -16,7 +18,8 @@ loop targets, comprehension binds. No single-letter or abbreviated names (`r`,
 `b`, `uow`, `cmd`, `idx`, `cb`, etc.) even in one-liners. Prefer `for row in rows`,
 `unit_of_work` over `uow`, `command` over `cmd`. Narrow exceptions: `i`/`j`/`k`
 for numeric counters, `x`/`y` for coordinates. Rename short names you encounter
-while editing.
+while editing. Same rule in `web/` (`.map((product) => product.id)`), where
+ESLint's `id-length` enforces it.
 
 **Imports:** All imports go at module top-level — never inside a function or
 method body. The one sanctioned exception is the deferred imports in
@@ -25,7 +28,8 @@ break a load-time cycle and are documented `import-linter` carve-outs.
 
 ## Commands
 
-Requires: Python 3.14+, `uv`, `just`, Docker (for Postgres).
+Requires: Python 3.14+, `uv`, `just`, Docker (for Postgres); Node 22+ and
+`pnpm` for `web/`.
 
 ```
 just dev-api            # Run the API locally (hot-reload, :8000, Swagger at /api/v1/docs)
@@ -39,6 +43,11 @@ just test tests/catalog # Run one module's tests
 just arch-test          # Run tests/architecture/
 just lint               # ruff check + format check
 just lint-imports       # Run the import-linter contracts
+just dev-web            # Frontend dev server (:5173, proxies /api to :8000)
+just api-types          # Regenerate web/src/shared/api/schema.gen.ts after an API change
+just lint-web           # ESLint + tsc + dependency-cruiser contracts
+just test-web           # Vitest
+just check              # Every gate, back and front
 ```
 
 ## Architecture
@@ -131,6 +140,15 @@ Read the relevant one before editing a layer.
 - **Schemas** inherit `BaseSchema` (camelCase on the wire). Reuse
   `PaginationParams` / `PaginationMeta`.
 
+## Frontend
+
+`web/` mirrors the backend: `web/src/features/<module>/` per module, reached
+only through its `index.ts` façade; `types.ts` is its pure domain, and its wire
+types are generated from the API's OpenAPI (`just api-types`), never written by
+hand. `docs/frontend.md` is the whole design (layout, contracts, route states,
+forms, Untitled UI, tests): read it before working in `web/`. Per-file rules
+load from `.claude/rules/web-*.md`.
+
 ## Adding a new module
 
 1. `mkdir -p src/api/<module>/{domain,adapters,service_layer,entrypoints}` (+ `__init__.py`).
@@ -150,6 +168,8 @@ Read the relevant one before editing a layer.
    don't know the task queue" contract in `pyproject.toml`.
 9. Tests under `tests/<module>/{domain,adapters,service_layer,rest}/`.
 10. Run `just lint-imports` and `just arch-test`.
+11. Frontend: `just api-types`, then the feature in `web/src/features/<module>/`
+    ("Adding a feature" in `docs/frontend.md`).
 
 ## Tests
 

@@ -1,0 +1,10 @@
+# Vendored Untitled UI: kept as the CLI writes it, so a re-`add` diffs cleanly.
+src/shared/components/ui/
+src/shared/hooks/primitives/
+src/shared/utils/cx.ts
+src/shared/utils/is-react-component.ts
+src/styles/
+# Generated.
+src/routeTree.gen.ts
+src/shared/api/schema.gen.ts
+pnpm-lock.yaml

@@ -1,0 +1,7 @@
+@import "@fontsource-variable/inter";
+@import "./styles/globals.css";
+
+/* Untitled UI's theme.css reads the body font from --font-inter. */
+:root {
+  --font-inter: "Inter Variable";
+}
