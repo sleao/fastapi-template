@@ -37,10 +37,10 @@ class TestProcessed:
         repository = SqlAlchemyProcessedRepository(db_session)
         event = create_thing_happened()
 
-        assert await repository.claim(event.event_id, "ordering") is True
-        assert await repository.claim(event.event_id, "ordering") is False
-        assert await repository.claim(event.event_id, "catalog") is True
-        assert await repository.exists(event.event_id, "ordering") is True
+        assert await repository.claim(event.event_id, "shipping") is True
+        assert await repository.claim(event.event_id, "shipping") is False
+        assert await repository.claim(event.event_id, "billing") is True
+        assert await repository.exists(event.event_id, "shipping") is True
 
 
 class TestFailures:

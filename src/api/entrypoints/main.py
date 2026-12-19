@@ -19,12 +19,10 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.catalog.entrypoints.api import router as catalog_router
 from api.entrypoints._error_handlers import register_domain_error_handlers
 from api.entrypoints._request_context import register_request_context
 from api.entrypoints.lifespan import lifespan
 from api.eventing.entrypoints.api import router as eventing_router
-from api.ordering.entrypoints.api import router as ordering_router
 from api.shared.infrastructure.database import register_all_orm_mappings
 from api.shared.infrastructure.dependencies import get_app_config
 
@@ -57,8 +55,6 @@ def create_app() -> FastAPI:
     register_request_context(app)
 
     # Mount module routers.
-    app.include_router(catalog_router)
-    app.include_router(ordering_router)
     # [new-module:routers]
     app.include_router(eventing_router)
 

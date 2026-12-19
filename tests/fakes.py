@@ -12,8 +12,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from uuid import UUID
 
-from api.catalog.adapters.repositories import AbstractProductRepository
-from api.catalog.domain.models import Product
 from api.eventing.adapters.repositories import (
     AbstractFailureRepository,
     AbstractOutboxRepository,
@@ -22,71 +20,39 @@ from api.eventing.adapters.repositories import (
 from api.eventing.adapters.serialization import to_message
 from api.eventing.adapters.transport import EventTransport
 from api.eventing.domain.models import EventDelivery, EventFailure, FailureStatus, OutboxMessage
-from api.ordering.adapters.repositories import AbstractOrderRepository
-from api.ordering.domain.models import Order
 from api.shared.domain.events import Event
 from api.shared.domain.time import utcnow
 from api.shared.infrastructure.unit_of_work import AbstractUnitOfWork
 
 
-class FakeProductRepository(AbstractProductRepository):
-    def __init__(self, products: list[Product] | None = None) -> None:
-        self._by_id: dict[UUID, Product] = {p.id: p for p in (products or [])}
+class FakeRepository[EntityType]:
+    """What every module's fake repository shares: lookup by id, add, update, soft delete.
 
-    async def get_by_id(self, product_id: UUID) -> Product | None:
-        product = self._by_id.get(product_id)
-        return product if product and product.deleted_at is None else None
+    A module's fake subclasses it beside its abstract repository
+    (``class FakeThingRepository(FakeRepository[Thing], AbstractThingRepository)``)
+    and adds only its own queries.
+    """
 
-    async def get_by_sku(self, sku: str) -> Product | None:
-        return next(
-            (p for p in self._by_id.values() if p.sku == sku and p.deleted_at is None),
-            None,
-        )
+    def __init__(self, entities: list[EntityType] | None = None) -> None:
+        self._by_id: dict[UUID, EntityType] = {entity.id: entity for entity in (entities or [])}
 
-    async def add(self, product: Product) -> Product:
-        self._by_id[product.id] = product
-        return product
+    async def get_by_id(self, entity_id: UUID) -> EntityType | None:
+        entity = self._by_id.get(entity_id)
+        return entity if entity is not None and entity.deleted_at is None else None
 
-    async def update(self, entity: Product, patch: dict) -> Product:
+    async def add(self, entity: EntityType) -> EntityType:
+        self._by_id[entity.id] = entity
+        return entity
+
+    async def update(self, entity: EntityType, patch: dict) -> EntityType:
         entity.apply_patch(patch)
         return entity
 
-    async def soft_delete(self, entity: Product) -> None:
+    async def soft_delete(self, entity: EntityType) -> None:
         entity.deleted_at = utcnow()
 
-    async def list_page(
-        self, *, search: str | None, limit: int, offset: int
-    ) -> tuple[list[Product], int]:
-        rows = [p for p in self._by_id.values() if p.deleted_at is None]
-        if search:
-            rows = [p for p in rows if search.lower() in p.name.lower()]
-        rows.sort(key=lambda p: (p.name.lower(), str(p.id)))
-        return rows[offset : offset + limit], len(rows)
-
-
-class FakeOrderRepository(AbstractOrderRepository):
-    def __init__(self, orders: list[Order] | None = None) -> None:
-        self._by_id: dict[UUID, Order] = {o.id: o for o in (orders or [])}
-
-    async def get_by_id(self, order_id: UUID) -> Order | None:
-        order = self._by_id.get(order_id)
-        return order if order and order.deleted_at is None else None
-
-    async def add(self, order: Order) -> Order:
-        self._by_id[order.id] = order
-        return order
-
-    async def update(self, entity: Order, patch: dict) -> Order:
-        entity.apply_patch(patch)
-        return entity
-
-    async def soft_delete(self, entity: Order) -> None:
-        entity.deleted_at = utcnow()
-
-    async def list_for_customer(self, customer_id: UUID) -> list[Order]:
-        return [
-            o for o in self._by_id.values() if o.customer_id == customer_id and o.deleted_at is None
-        ]
+    def _live(self) -> list[EntityType]:
+        return [entity for entity in self._by_id.values() if entity.deleted_at is None]
 
 
 # [new-module:fake-repositories]
@@ -180,17 +146,12 @@ class FakeUnitOfWork(AbstractUnitOfWork):
 
     def __init__(
         self,
-        *,
-        products: list[Product] | None = None,
-        orders: list[Order] | None = None,
         # [new-module:fake-uow-parameters]
     ) -> None:
         self._depth = 0
         self.committed = False
         self.rolled_back = False
         self.collected_events = []
-        self.catalog_products = FakeProductRepository(products)
-        self.ordering_orders = FakeOrderRepository(orders)
         # [new-module:fake-uow-repositories]
         self.eventing_outbox = FakeOutboxRepository()
         self.eventing_processed = FakeProcessedRepository()

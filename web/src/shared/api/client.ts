@@ -32,7 +32,7 @@ apiClient.use(authMiddleware);
  * Unwraps an openapi-fetch result: the data on success, an `ApiError` thrown
  * otherwise, so TanStack Query sees a failure it can retry or show.
  *
- *     const product = unwrap(await apiClient.GET("/products/{product_id}", …));
+ *     const failures = unwrap(await apiClient.GET("/eventing/failures", …));
  */
 export function unwrap<Data>(result: { data?: Data; error?: unknown; response: Response }): Data {
   if (result.response.ok && result.data !== undefined) return result.data;

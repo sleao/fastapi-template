@@ -12,8 +12,6 @@ import importlib
 import pkgutil
 from pathlib import Path
 
-import pytest
-
 import api
 from api.entrypoints.eventing import EVENT_HANDLERS, build_subscription_catalog
 from api.shared.domain.events import Event, declaring_module, is_public
@@ -50,11 +48,15 @@ def _all_event_classes() -> list[type[Event]]:
     return found
 
 
-@pytest.mark.parametrize("module_name", BUSINESS_MODULES)
-def test_events_package_splits_public_and_private(module_name: str) -> None:
-    events_package = SOURCE_ROOT / module_name / "domain" / "events"
-    assert (events_package / "public.py").exists(), f"{module_name} has no events/public.py"
-    assert (events_package / "_private.py").exists(), f"{module_name} has no events/_private.py"
+def test_events_package_splits_public_and_private() -> None:
+    """Every module with events has both files (none at all is fine: a new project)."""
+    missing = [
+        f"{module_name}/domain/events/{file_name}"
+        for module_name in BUSINESS_MODULES
+        for file_name in ("public.py", "_private.py")
+        if not (SOURCE_ROOT / module_name / "domain" / "events" / file_name).exists()
+    ]
+    assert not missing, f"missing: {missing}"
 
 
 def test_every_module_with_events_hands_its_handlers_to_eventing() -> None:

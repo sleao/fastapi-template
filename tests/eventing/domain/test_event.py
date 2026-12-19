@@ -8,10 +8,9 @@ from uuid import uuid4
 
 import pytest
 
-from api.catalog.domain.events._private import ProductCreated
-from api.catalog.domain.events.public import ProductDiscontinued
 from api.shared.domain.events import Event, is_public
 from api.shared.domain.request_context import recording_context
+from tests.eventing.events import BILLING_PUBLIC_EVENTS, InvoiceDrafted, InvoiceSettled
 from tests.factory import create_thing_happened
 
 
@@ -26,11 +25,19 @@ class TestEventClass:
                 source: ClassVar[str] = "tests"
 
     def test_source_is_the_declaring_module(self) -> None:
-        assert ProductDiscontinued.source == "catalog"
+        """GIVEN an event declared in billing's domain/events WHEN it sets no source
+        THEN its source is billing."""
+
+        class InvoiceVoided(Event):
+            __module__ = BILLING_PUBLIC_EVENTS
+            name: ClassVar[str] = "billing.invoice_voided"
+            schema_version: ClassVar[int] = 1
+
+        assert InvoiceVoided.source == "billing"
 
     def test_public_is_where_it_is_declared(self) -> None:
-        assert is_public(ProductDiscontinued)
-        assert not is_public(ProductCreated)
+        assert is_public(InvoiceSettled)
+        assert not is_public(InvoiceDrafted)
 
 
 class TestRecordingContext:

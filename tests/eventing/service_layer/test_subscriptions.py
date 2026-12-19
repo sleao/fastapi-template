@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from api.catalog.domain.events._private import ProductCreated
 from api.eventing.service_layer.subscriptions import SubscriptionCatalog
 from api.shared.infrastructure.subscriptions import EventHandlers, PrivateEventError
-from tests.eventing.events import ThingHappened
+from tests.eventing.events import InvoiceDrafted, ThingHappened
 
 
 async def _inline(event, unit_of_work) -> None: ...
@@ -18,19 +17,19 @@ async def _run_command(command, unit_of_work) -> None: ...
 
 class TestDeclaring:
     def test_another_modules_private_event_is_refused(self) -> None:
-        """GIVEN catalog's private ProductCreated WHEN ordering subscribes THEN PrivateEventError."""
-        events = EventHandlers(consumer="ordering")
+        """GIVEN billing's private InvoiceDrafted WHEN shipping subscribes THEN PrivateEventError."""
+        events = EventHandlers(consumer="shipping")
 
         with pytest.raises(PrivateEventError):
-            events.handle(ProductCreated)(_inline)
+            events.handle(InvoiceDrafted)(_inline)
 
     def test_a_module_may_handle_its_own_private_event(self) -> None:
-        events = EventHandlers(consumer="catalog")
+        events = EventHandlers(consumer="billing")
 
-        events.handle(ProductCreated)(_inline)
+        events.handle(InvoiceDrafted)(_inline)
 
         assert [subscription.name for subscription in events.subscriptions] == [
-            "catalog.product_created--catalog"
+            "billing.invoice_drafted--billing"
         ]
 
     def test_an_inline_handler_is_async(self) -> None:

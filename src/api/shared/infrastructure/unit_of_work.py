@@ -12,12 +12,12 @@ The commit writes ``collected_events`` to the eventing outbox in the same
 transaction as the change, so an event exists exactly when its change does.
 
 This is the **Postgres** transaction boundary. The UoW holds one session and
-exposes every module's repositories as attributes (``catalog_products``,
-``ordering_orders``, …), all bound to that single session, so a handler that
+exposes every module's repositories as attributes (``<module>_<entities>``,
+such as ``eventing_outbox``), all bound to that single session, so a handler that
 spans modules commits atomically.
 
 Repositories are typed against their **abstract** bases here so test code can
-substitute fakes (``unit_of_work.catalog_products = FakeProductRepository()``).
+substitute fakes (``tests/fakes.py``).
 ``SqlAlchemyUnitOfWork`` populates the concrete implementations in ``_enter``.
 """
 
@@ -30,13 +30,11 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-    from api.catalog.adapters.repositories import AbstractProductRepository
     from api.eventing.adapters.repositories import (
         AbstractFailureRepository,
         AbstractOutboxRepository,
         AbstractProcessedRepository,
     )
-    from api.ordering.adapters.repositories import AbstractOrderRepository
     from api.shared.domain.events import Event
     # [new-module:uow-type-imports]
 
@@ -54,8 +52,6 @@ class AbstractUnitOfWork(AbstractAsyncContextManager["AbstractUnitOfWork"]):
     _commit_requested: bool = False
 
     # ── Module repositories (one attribute per module aggregate) ──
-    catalog_products: "AbstractProductRepository"
-    ordering_orders: "AbstractOrderRepository"
     # [new-module:uow-slots]
 
     # ── Eventing: the outbox, and what each consumer handled or failed to ──
@@ -121,21 +117,15 @@ class SqlAlchemyUnitOfWork(AbstractUnitOfWork):
         # Local imports keep the import graph clean: the shared kernel must not
         # drag in module-specific adapters until a request actually opens a UoW.
         # (This edge is a documented import-linter carve-out — see pyproject.)
-        from api.catalog.adapters.repositories import SqlAlchemyProductRepository
         from api.eventing.adapters.repositories import (
             SqlAlchemyFailureRepository,
             SqlAlchemyOutboxRepository,
             SqlAlchemyProcessedRepository,
         )
-        from api.ordering.adapters.repositories import SqlAlchemyOrderRepository
         # [new-module:uow-imports]
 
         self._session = self._session_factory()
         self.collected_events = []
-        self.catalog_products: SqlAlchemyProductRepository = SqlAlchemyProductRepository(
-            self._session
-        )
-        self.ordering_orders: SqlAlchemyOrderRepository = SqlAlchemyOrderRepository(self._session)
         # [new-module:uow-repositories]
         self.eventing_outbox = SqlAlchemyOutboxRepository(self._session)
         self.eventing_processed = SqlAlchemyProcessedRepository(self._session)

@@ -5,13 +5,10 @@
 
 from __future__ import annotations
 
-from api.catalog.entrypoints.event_handlers import events as catalog_events
 from api.eventing.service_layer.subscriptions import SubscriptionCatalog
-from api.ordering.entrypoints.event_handlers import events as ordering_events
+from api.shared.infrastructure.subscriptions import EventHandlers
 
-EVENT_HANDLERS = (
-    catalog_events,
-    ordering_events,
+EVENT_HANDLERS: tuple[EventHandlers, ...] = (
     # [new-module:event-handlers]
 )
 

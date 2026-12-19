@@ -67,7 +67,7 @@ BACKEND_EDITS: list[Edit] = [
     MarkerInsertion(
         "src/api/shared/domain/identifiers.py",
         "ids",
-        "[[Entity]]Id: TypeAlias = UUID",
+        "type [[Entity]]Id = UUID",
     ),
     # The import-linter contracts list every module.
     MarkerInsertion("pyproject.toml", "independence", '"api.[[module]]",'),
@@ -86,31 +86,11 @@ BACKEND_EDITS: list[Edit] = [
     MarkerInsertion(
         "tests/fakes.py",
         "fake-repositories",
-        "class Fake[[Entity]]Repository(Abstract[[Entity]]Repository):\n"
-        "    def __init__(self, [[entities]]: list[[[Entity]]] | None = None) -> None:\n"
-        "        self._by_id: dict[UUID, [[Entity]]] = {\n"
-        "            [[entity]].id: [[entity]] for [[entity]] in ([[entities]] or [])\n"
-        "        }\n"
-        "\n"
-        "    async def get_by_id(self, [[entity]]_id: UUID) -> [[Entity]] | None:\n"
-        "        [[entity]] = self._by_id.get([[entity]]_id)\n"
-        "        return [[entity]] if [[entity]] and [[entity]].deleted_at is None else None\n"
-        "\n"
-        "    async def add(self, [[entity]]: [[Entity]]) -> [[Entity]]:\n"
-        "        self._by_id[[[entity]].id] = [[entity]]\n"
-        "        return [[entity]]\n"
-        "\n"
-        "    async def update(self, entity: [[Entity]], patch: dict) -> [[Entity]]:\n"
-        "        entity.apply_patch(patch)\n"
-        "        return entity\n"
-        "\n"
-        "    async def soft_delete(self, entity: [[Entity]]) -> None:\n"
-        "        entity.deleted_at = utcnow()\n"
-        "\n"
+        "class Fake[[Entity]]Repository(FakeRepository[[[Entity]]], Abstract[[Entity]]Repository):\n"
         "    async def list_page(\n"
         "        self, *, search: str | None, limit: int, offset: int\n"
         "    ) -> tuple[list[[[Entity]]], int]:\n"
-        "        rows = [row for row in self._by_id.values() if row.deleted_at is None]\n"
+        "        rows = self._live()\n"
         "        if search:\n"
         "            rows = [row for row in rows if search.lower() in row.name.lower()]\n"
         "        rows.sort(key=lambda row: (row.name.lower(), str(row.id)))\n"
@@ -143,16 +123,14 @@ BACKEND_EDITS: list[Edit] = [
 
 WEB_EDITS: list[Edit] = [
     MarkerInsertion(
-        "web/src/app/app-shell.tsx",
+        "web/src/app/navigation.ts",
         "nav",
         '{ to: "/[[entities_kebab]]", label: "[[Entities_label]]" },',
     ),
     MarkerInsertion(
         "web/src/test/msw/handlers.ts",
         "msw-handlers",
-        'http.get("*/api/v1/[[entities_kebab]]", () =>\n'
-        "  HttpResponse.json({ items: [], meta: buildPageMeta(0) }),\n"
-        "),",
+        'emptyListHandler("*/api/v1/[[entities_kebab]]"),',
     ),
     MarkerInsertion(
         "web/src/test/fixtures.ts",

@@ -73,6 +73,6 @@ class TestStaffActions:
         with pytest.raises(DiscardReasonRequiredError):
             failure.discard("  ")
 
-        failure.discard("product was deleted by hand")
+        failure.discard("invoice was voided by hand")
         assert failure.status is FailureStatus.DISCARDED
-        assert failure.discard_reason == "product was deleted by hand"
+        assert failure.discard_reason == "invoice was voided by hand"

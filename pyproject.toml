@@ -59,9 +59,7 @@ include_external_packages = true
 name = "Modules are independent except for the public façade"
 type = "independence"
 modules = [
-  "api.catalog",
   "api.eventing",
-  "api.ordering",
   # [new-module:independence]
 ]
 ignore_imports = [
@@ -101,9 +99,7 @@ layers = [
   "settings",
 ]
 containers = [
-  "api.catalog",
   "api.eventing",
-  "api.ordering",
   # [new-module:layers]
 ]
 exhaustive = true
@@ -113,9 +109,7 @@ exhaustive = true
 name = "Domain is pure Python"
 type = "forbidden"
 source_modules = [
-  "api.catalog.domain",
   "api.eventing.domain",
-  "api.ordering.domain",
   "api.shared.domain",
   # [new-module:pure-domain]
 ]
@@ -126,9 +120,7 @@ forbidden_modules = ["fastapi", "sqlalchemy", "pydantic", "starlette", "procrast
 name = "Service layer is framework-free"
 type = "forbidden"
 source_modules = [
-  "api.catalog.service_layer",
   "api.eventing.service_layer",
-  "api.ordering.service_layer",
   # [new-module:framework-free-service-layer]
 ]
 forbidden_modules = ["fastapi", "starlette", "procrastinate"]
@@ -139,8 +131,6 @@ forbidden_modules = ["fastapi", "starlette", "procrastinate"]
 name = "Business modules don't know the task queue"
 type = "forbidden"
 source_modules = [
-  "api.catalog",
-  "api.ordering",
   # [new-module:no-task-queue]
 ]
 forbidden_modules = ["procrastinate", "api.shared.infrastructure.tasks"]

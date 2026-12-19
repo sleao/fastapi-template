@@ -52,7 +52,7 @@ def string_enum(enum_type: type[Enum], *, length: int = 32) -> SqlEnum:
     """A column storing the enum's values as plain strings, read back as the enum.
 
     A bare ``String`` column hands back ``str``, and the domain's identity checks
-    (``status is ProductStatus.ACTIVE``) then fail on every row read from the
+    (``status is Status.ACTIVE``) then fail on every row read from the
     database. No native PG enum, so adding a member needs no migration.
     """
     return SqlEnum(
@@ -88,8 +88,8 @@ class TimestampedLifecycleMixin:
 class Base(UUIDMixin, TimestampedLifecycleMixin, DeclarativeBase):
     """Optional declarative base for tables you'd rather not map imperatively.
 
-    The example modules map dataclasses imperatively in ``adapters/orm.py``;
-    this base is here for tables where a plain declarative model is simpler.
+    Modules map dataclasses imperatively in ``adapters/orm.py``; this base is
+    here for tables where a plain declarative model is simpler.
     Both shapes share ``mapper_registry.metadata``.
     """
 
@@ -111,7 +111,5 @@ def register_all_orm_mappings() -> None:
 
     Add one line per new module here (``just new-module`` does).
     """
-    import api.catalog.adapters.orm  # noqa: F401  (registers imperative mappings)
-    import api.eventing.adapters.orm  # noqa: F401
-    import api.ordering.adapters.orm  # noqa: F401
+    import api.eventing.adapters.orm  # noqa: F401  (registers imperative mappings)
     # [new-module:orm]

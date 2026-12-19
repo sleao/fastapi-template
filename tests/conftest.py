@@ -2,9 +2,10 @@
 
 - ``fake_uow``: an in-memory Unit of Work for service-layer and router tests
   (no database). Override the UoW dependency with it in router tests.
-- ``db_session``: a real ``AsyncSession`` over an in-memory SQLite database with
-  every module's tables created from the shared metadata — for adapter tests,
-  so they run with zero Docker/Postgres setup.
+- ``session_factory``: sessions over an in-memory SQLite database with every
+  module's tables created from the shared metadata, for a real
+  ``SqlAlchemyUnitOfWork`` with zero Docker/Postgres setup.
+- ``db_session``: one session from it, for adapter tests.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ def fake_uow() -> FakeUnitOfWork:
 
 
 @pytest_asyncio.fixture
-async def db_session() -> AsyncGenerator[AsyncSession, None]:
+async def session_factory() -> AsyncGenerator[async_sessionmaker[AsyncSession], None]:
     register_all_orm_mappings()
     engine = create_async_engine(
         "sqlite+aiosqlite:///:memory:",
@@ -36,8 +37,14 @@ async def db_session() -> AsyncGenerator[AsyncSession, None]:
     async with engine.begin() as connection:
         await connection.run_sync(mapper_registry.metadata.create_all)
 
-    sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
-    async with sessionmaker() as session:
-        yield session
+    yield async_sessionmaker(engine, expire_on_commit=False)
 
     await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def db_session(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> AsyncGenerator[AsyncSession, None]:
+    async with session_factory() as session:
+        yield session

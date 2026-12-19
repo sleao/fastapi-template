@@ -1,11 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-
-const NAVIGATION = [
-  { to: "/products", label: "Products" },
-  { to: "/orders", label: "Orders" },
-  // [new-module:nav]
-] as const;
+import { NAVIGATION } from "@/app/navigation";
+import { APP_NAME } from "@/shared/config/app";
 
 /** The frame around every page: top navigation and a centred content column. */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -13,7 +9,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh bg-primary">
       <header className="border-b border-secondary">
         <nav className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-4 md:px-8">
-          <span className="text-md font-semibold text-primary">App</span>
+          <Link to="/" className="text-md font-semibold text-primary">
+            {APP_NAME}
+          </Link>
           <ul className="flex gap-1">
             {NAVIGATION.map((item) => (
               <li key={item.to}>
