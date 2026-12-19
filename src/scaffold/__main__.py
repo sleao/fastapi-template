@@ -1,10 +1,13 @@
-"""``python -m scaffold new-module <module> <entity> [--plural <entities>]``.
+"""``python -m scaffold new-module <module> <entity> [--plural <entities>]``
+and ``python -m scaffold init-project --name ... --slug ... [--no-web]``.
 
-Writes a working module (one aggregate with a name and a description, CRUD
+``new-module`` writes a working module (one aggregate with a name and a description, CRUD
 over HTTP, tests at every layer) under src/api/<module> and tests/<module>,
 plus its frontend feature and pages when web/ exists, and connects both to the
 app (edits.py). ``just new-module`` runs this, then formats, regenerates the
-API types and the route tree. Nothing is written if a check fails.
+API types and the route tree. ``init-project`` turns a fresh copy of the
+template into a project (project.py); Copier runs it. Nothing is written if a
+check fails.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from pathlib import Path
 
 from scaffold.edits import BACKEND_EDITS, WEB_EDITS
 from scaffold.names import InvalidNameError, ModuleNames
+from scaffold.project import InitProjectError, Project, init_project
 from scaffold.render import RenderedFile, render_tree
 from scaffold.wiring import MissingMarkerError, plan_edits
 
@@ -91,7 +95,25 @@ def main(arguments: list[str] | None = None) -> int:
     new_module_parser.add_argument("entity", help="snake_case aggregate name, e.g. reservation")
     new_module_parser.add_argument("--plural", help="the entity's plural, when not entity + s")
     new_module_parser.add_argument("--root", type=Path, default=REPOSITORY_ROOT)
+    init_project_parser = commands.add_parser("init-project", help="make this copy a project")
+    init_project_parser.add_argument("--name", required=True, help="as people read it: My App")
+    init_project_parser.add_argument("--slug", required=True, help="kebab-case: my-app")
+    init_project_parser.add_argument("--description", required=True, help="one line")
+    init_project_parser.add_argument(
+        "--web", action=argparse.BooleanOptionalAction, default=True, help="keep web/"
+    )
+    init_project_parser.add_argument("--root", type=Path, default=REPOSITORY_ROOT)
     parsed = parser.parse_args(arguments)
+
+    if parsed.command == "init-project":
+        try:
+            project = Project(parsed.name, parsed.slug, parsed.description, with_web=parsed.web)
+            changed = init_project(parsed.root, project)
+        except InitProjectError as error:
+            print(f"init-project: {error}", file=sys.stderr)
+            return 1
+        print(f"init-project: {project.name}, {len(changed)} paths changed")
+        return 0
 
     try:
         names = ModuleNames.parse(parsed.module, parsed.entity, parsed.plural)

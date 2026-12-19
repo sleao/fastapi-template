@@ -1,0 +1,104 @@
+# Copier template: `copier copy --trust gh:sleao/fastapi-template my-app`.
+# Every file is copied as is; `init-project` (src/scaffold/project.py) then
+# gives the copy the project's identity, so this repository stays a working,
+# tested project itself. `--trust` is for that task.
+
+_min_copier_version: "9.4"
+_answers_file: .copier-answers.yml
+_exclude:
+  # Copier's defaults
+  - copier.yml
+  - copier.yaml
+  - "~*"
+  - "*.py[co]"
+  - __pycache__
+  - .git
+  - .DS_Store
+  # Only the template runs these
+  - .github/workflows/template.yml
+
+project_name:
+  type: str
+  help: The project's name, as people read it
+  default: >-
+    {{ (_copier_conf.dst_path | string).rstrip('/').split('/') | last
+    | replace('-', ' ') | replace('_', ' ') | title }}
+  validator: >-
+    {% if not project_name.strip() %}Give the project a name{% endif %}
+
+project_slug:
+  type: str
+  help: Its package name (kebab-case); the database is named after it
+  default: "{{ project_name | lower | replace(' ', '-') | replace('_', '-') }}"
+  validator: >-
+    {% if not project_slug
+    or project_slug[0] not in 'abcdefghijklmnopqrstuvwxyz'
+    or project_slug | reject('in', 'abcdefghijklmnopqrstuvwxyz0123456789-') | list
+    or '--' in project_slug or project_slug.endswith('-') %}
+    Use kebab-case: lowercase letters, digits and single dashes, like my-app
+    {% endif %}
+
+project_description:
+  type: str
+  help: One line on what it is
+  default: A modular-monolith FastAPI app in the cosmic-python layout.
+
+include_web:
+  type: bool
+  help: Include the React frontend (web/)?
+  default: true
+
+first_module:
+  type: str
+  help: The first business module, in snake_case (e.g. bookings); empty for none
+  default: ""
+  validator: >-
+    {% if first_module and (first_module[0] not in 'abcdefghijklmnopqrstuvwxyz'
+    or first_module | reject('in', 'abcdefghijklmnopqrstuvwxyz0123456789_') | list) %}
+    Use snake_case, like bookings
+    {% endif %}
+
+first_entity:
+  type: str
+  help: Its aggregate, in snake_case (e.g. reservation)
+  when: "{{ first_module != '' }}"
+  default: ""
+  validator: >-
+    {% if first_module and (not first_entity
+    or first_entity[0] not in 'abcdefghijklmnopqrstuvwxyz'
+    or first_entity | reject('in', 'abcdefghijklmnopqrstuvwxyz0123456789_') | list) %}
+    Use snake_case, like reservation
+    {% endif %}
+
+_tasks:
+  # Every copy, including the ones `copier update` diffs: the project's identity.
+  - command:
+      - "{{ _copier_python }}"
+      - -B
+      - -m
+      - scaffold
+      - init-project
+      - --name
+      - "{{ project_name }}"
+      - --slug
+      - "{{ project_slug }}"
+      - --description
+      - "{{ project_description }}"
+      - "{{ '--web' if include_web else '--no-web' }}"
+    working_directory: src
+  # Only when the project is created: from then on the module is the project's code.
+  - command: just install-web
+    when: "{{ _copier_operation == 'copy' and first_module != '' and include_web }}"
+  - command: just new-module {{ first_module }} {{ first_entity }}
+    when: "{{ _copier_operation == 'copy' and first_module != '' }}"
+
+_message_after_copy: |
+  {{ project_name }} is ready. Next:
+
+    cd {{ _copier_conf.dst_path }}
+    git init && git add -A && git commit -m "Start from fastapi-template"
+    cp .env.tpl .env && just db
+    just create-migration "initial schema" && just apply-migration && just tasks-schema
+    just dev-api{% if include_web %}        # then, in another terminal: just install-web && just dev-web{% endif %}
+
+  `just check` runs every gate; `copier update --trust` brings in template changes.

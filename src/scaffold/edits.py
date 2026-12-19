@@ -121,7 +121,9 @@ BACKEND_EDITS: list[Edit] = [
     ),
 ]
 
+# Emptied in a project made without web/ (init-project drops the block).
 WEB_EDITS: list[Edit] = [
+    # [web-only]
     MarkerInsertion(
         "web/src/app/navigation.ts",
         "nav",
@@ -147,4 +149,5 @@ WEB_EDITS: list[Edit] = [
         "}\n"
         "\n",
     ),
+    # [/web-only]
 ]

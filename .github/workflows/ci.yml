@@ -1,0 +1,32 @@
+# Every gate, back and front (`just check`). The web/ steps run only when web/ exists.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - uses: extractions/setup-just@v3
+      - if: hashFiles('web/package.json') != ''
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - if: hashFiles('web/package.json') != ''
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - if: hashFiles('web/package.json') != ''
+        run: pnpm install --frozen-lockfile
+        working-directory: web
+      - run: just check

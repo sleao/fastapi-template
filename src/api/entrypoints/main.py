@@ -36,7 +36,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title="FastAPI Domain Template",
-        description="Modular-monolith FastAPI bootstrap (cosmic-python layout).",
+        description="A modular-monolith FastAPI app in the cosmic-python layout.",
         root_path="/api/v1",
         docs_url=config.docs_url,
         lifespan=lifespan,

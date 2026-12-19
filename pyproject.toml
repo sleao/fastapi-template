@@ -1,7 +1,7 @@
 [project]
-name = "api"
+name = "fastapi-domain-template"
 version = "0.1.0"
-description = "Modular-monolith FastAPI bootstrap (cosmic-python layout)"
+description = "A modular-monolith FastAPI app in the cosmic-python layout."
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [

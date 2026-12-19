@@ -1,5 +1,8 @@
-# Modular-monolith FastAPI template — task runner.
-# Requires: Python 3.14+, uv, just, docker (for Postgres); Node 22+ and pnpm for web/.
+# Task runner.
+# Requires: Python 3.14+, uv, just, docker (for Postgres).
+# [web-only]
+# web/ also needs Node 22+ and pnpm.
+# [/web-only]
 set dotenv-load := true
 set shell := ["bash", "-cu"]
 
@@ -16,6 +19,7 @@ dev-api:
 worker:
     PYTHONPATH=src uv run python -m api.entrypoints.worker
 
+# [web-only]
 [doc('Start the frontend dev server on port 5173 (proxies /api to the API on 8000).')]
 dev-web:
     cd web && pnpm dev
@@ -24,8 +28,10 @@ dev-web:
 install-web:
     cd web && pnpm install
 
+# [/web-only]
+
 # ── scaffolding ──
-[doc('Add a business module, API and web: just new-module bookings reservation [--plural reservations].')]
+[doc('Add a business module, with its web pages when web/ exists: just new-module bookings reservation [--plural reservations].')]
 new-module module entity *flags:
     PYTHONPATH=src uv run python -m scaffold new-module {{module}} {{entity}} {{flags}}
     uv run ruff check --fix --quiet src tests
@@ -41,10 +47,31 @@ scaffold-check:
     trap 'rm -rf "$copy"' EXIT
     rsync -a --files-from=<(git ls-files --cached --others --exclude-standard) ./ "$copy/"
     cd "$copy"
-    if [ -f web/package.json ]; then (cd web && pnpm install --frozen-lockfile --prefer-offline --silent); fi
+    # [web-only]
+    (cd web && pnpm install --frozen-lockfile --prefer-offline --silent)
+    # [/web-only]
     # Multi-word names, so every casing (stock-items, stockItem, StockItem) is exercised.
     just new-module stock_control stock_item
     just check
+
+# [template-only]
+[doc('Create projects from this template with Copier, with and without web/, and run every gate in each.')]
+template-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    workspace=$(mktemp -d)
+    trap 'rm -rf "$workspace"' EXIT
+    # Copier copies what is committed (plus uncommitted edits to tracked files).
+    copy() { uvx --from 'copier>=9.4,<10' copier copy --trust --defaults --vcs-ref=HEAD --quiet "$PWD" "$@"; }
+    echo "── with web/, starting with a module ──"
+    copy "$workspace/with-web" --data first_module=library --data first_entity=book
+    (cd "$workspace/with-web" && just check && just new-module lending loan && just check)
+    echo "── without web/, starting empty ──"
+    copy "$workspace/without-web" --data include_web=false
+    (cd "$workspace/without-web" && just check && just new-module lending loan && just check)
+    echo "template-check: both projects pass every gate"
+
+# [/template-only]
 
 # ── docker / database ──
 [doc('Start PostgreSQL 17 in Docker.')]
@@ -103,6 +130,7 @@ format:
 lint-imports:
     PYTHONPATH=src uv run lint-imports
 
+# [web-only]
 # ── frontend (web/) ──
 [doc('Regenerate web/src/shared/api/schema.gen.ts from the API (run after changing a route or schema).')]
 api-types:
@@ -138,6 +166,8 @@ test-web *args:
 [doc('Run the frontend lint (ESLint + Prettier), typecheck and import contracts (dependency-cruiser).')]
 lint-web:
     cd web && pnpm lint && pnpm typecheck && pnpm lint:boundaries
+
+# [/web-only]
 
 [doc('Every gate, back and front: what CI runs.')]
 check: lint lint-imports test lint-web api-types-check test-web

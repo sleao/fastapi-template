@@ -6,7 +6,7 @@ import pytest
 
 from scaffold.edits import BACKEND_EDITS, WEB_EDITS
 from scaffold.names import ModuleNames
-from scaffold.render import TOKEN, UnknownTokenError, render_tree, substitute
+from scaffold.render import TEMPLATES_ROOT, TOKEN, UnknownTokenError, render_tree, substitute
 from scaffold.wiring import MarkerInsertion, marker_comment
 from tests.architecture.modules import SOURCE_ROOT
 
@@ -14,7 +14,9 @@ REPOSITORY_ROOT = SOURCE_ROOT.parents[1]
 TOKENS = ModuleNames.parse("stock_control", "stock_item").tokens()
 
 
-@pytest.mark.parametrize("tree", ["backend", "web"])
+@pytest.mark.parametrize(
+    "tree", sorted(path.name for path in TEMPLATES_ROOT.iterdir() if path.is_dir())
+)
 def test_every_template_renders_without_leftover_tokens(tree: str) -> None:
     """GIVEN the templates WHEN rendered THEN no [[token]] survives, in paths or contents."""
     for rendered in render_tree(tree, TOKENS):

@@ -1,0 +1,36 @@
+# The template's own checks; projects made from it don't get this file (copier.yml).
+# `just check` runs in ci.yml, which projects do get.
+name: Template
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  generators:
+    strategy:
+      fail-fast: false
+      matrix:
+        recipe: [scaffold-check, template-check]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # Copier copies from the repository's history
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - uses: extractions/setup-just@v3
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - run: just ${{ matrix.recipe }}

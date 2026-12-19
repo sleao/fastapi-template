@@ -1,0 +1,249 @@
+"""Turns a fresh copy of the template into a project (``init-project``).
+
+Copier runs it (``copier.yml``) right after it copies the template, on every
+``copier copy`` and on the fresh copies ``copier update`` makes to compute its
+diff, so a project and its updates go through the same steps:
+
+1. **Identity**: the template's name, description, package names and database
+   name become the project's. Each is an exact text, found once, so a template
+   edit that moves one fails ``tests/scaffold/test_project.py``.
+2. **Blocks**: lines between ``[template-only]`` markers go (they describe the
+   template itself); lines between ``[web-only]`` markers stay or go with
+   ``web/``. A marker is a line of its own, as a ``#``, ``//`` or ``<!-- -->``
+   comment. The marker lines always go.
+3. **No web/** (``--no-web``): web/ and everything only it uses are deleted.
+
+Everything is planned and checked before a file is written. The template repo
+itself never runs this: it stays a working project with its markers.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+
+TEMPLATE_NAME = "FastAPI Domain Template"
+TEMPLATE_SLUG = "fastapi-domain-template"
+TEMPLATE_DESCRIPTION = "A modular-monolith FastAPI app in the cosmic-python layout."
+TEMPLATE_DATABASE = "app"
+
+SLUG = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
+MARKER = re.compile(r"^\s*(?:#|//|<!--)\s*\[(/?)(template-only|web-only)\]\s*(?:-->)?\s*$")
+
+# Paths only web/ uses, deleted with it.
+WEB_PATHS = (
+    "web",
+    "docs/frontend.md",
+    ".claude/rules/web-components.md",
+    ".claude/rules/web-features.md",
+    "src/scaffold/templates/web",
+)
+# Never scanned for markers: dependencies, caches, generated output.
+SKIPPED_DIRECTORIES = frozenset(
+    {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", "dist"}
+)
+
+
+class InitProjectError(ValueError):
+    """The template is not in the shape init-project expects; nothing was written."""
+
+
+@dataclass(frozen=True, slots=True)
+class Project:
+    name: str
+    slug: str
+    description: str
+    with_web: bool = True
+
+    def __post_init__(self) -> None:
+        if not SLUG.match(self.slug):
+            raise InitProjectError(f"slug {self.slug!r} must be kebab-case, like my-app")
+        if not self.name.strip() or "\n" in self.name or "\n" in self.description:
+            raise InitProjectError("name and description are one non-empty line each")
+
+    @property
+    def database(self) -> str:
+        return self.slug.replace("-", "_")
+
+
+@dataclass(frozen=True, slots=True)
+class Replacement:
+    path: str
+    old: str
+    new: str
+
+
+def _string(value: str) -> str:
+    """A double-quoted literal, valid in Python, TOML, JSON and TypeScript."""
+    return json.dumps(value, ensure_ascii=False)
+
+
+def identity_replacements(project: Project) -> list[Replacement]:
+    name, description = _string(project.name), _string(project.description)
+    replacements = [
+        Replacement(
+            "pyproject.toml", f'name = "{TEMPLATE_SLUG}"', f"name = {_string(project.slug)}"
+        ),
+        Replacement(
+            "pyproject.toml",
+            f'description = "{TEMPLATE_DESCRIPTION}"',
+            f"description = {description}",
+        ),
+        Replacement(
+            "uv.lock",
+            f'name = "{TEMPLATE_SLUG}"\nversion = "0.1.0"\nsource = {{ virtual = "." }}',
+            f'name = "{project.slug}"\nversion = "0.1.0"\nsource = {{ virtual = "." }}',
+        ),
+        Replacement("src/api/entrypoints/main.py", f'title="{TEMPLATE_NAME}"', f"title={name}"),
+        Replacement(
+            "src/api/entrypoints/main.py",
+            f'description="{TEMPLATE_DESCRIPTION}"',
+            f"description={description}",
+        ),
+        Replacement(
+            "README.md", f"# {TEMPLATE_NAME}\n", f"# {project.name}\n\n{project.description}\n"
+        ),
+        Replacement(
+            "src/api/shared/infrastructure/session.py",
+            f'database: str = "{TEMPLATE_DATABASE}"',
+            f'database: str = "{project.database}"',
+        ),
+        Replacement(
+            "docker-compose.yml",
+            f"${{PG_DATABASE:-{TEMPLATE_DATABASE}}}",
+            f"${{PG_DATABASE:-{project.database}}}",
+        ),
+        Replacement(
+            ".env.tpl", f"PG_DATABASE={TEMPLATE_DATABASE}\n", f"PG_DATABASE={project.database}\n"
+        ),
+    ]
+    if project.with_web:
+        replacements += [
+            Replacement(
+                "web/package.json", f'"name": "{TEMPLATE_SLUG}"', f'"name": "{project.slug}"'
+            ),
+            Replacement(
+                "web/index.html",
+                f"<title>{TEMPLATE_NAME}</title>",
+                f"<title>{_html(project.name)}</title>",
+            ),
+            Replacement(
+                "web/src/shared/config/app.ts",
+                f'APP_NAME = "{TEMPLATE_NAME}"',
+                f"APP_NAME = {name}",
+            ),
+            Replacement(
+                "web/src/shared/config/app.ts",
+                f'APP_DESCRIPTION = "{TEMPLATE_DESCRIPTION}"',
+                f"APP_DESCRIPTION = {description}",
+            ),
+        ]
+    return replacements
+
+
+def _html(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+# Single lines that read differently without web/ (a block can't split a line).
+NO_WEB_REPLACEMENTS = [
+    Replacement(
+        "justfile",
+        "[doc('Every gate, back and front: what CI runs.')]\n"
+        "check: lint lint-imports test lint-web api-types-check test-web\n",
+        "[doc('Every gate: what CI runs.')]\ncheck: lint lint-imports test\n",
+    ),
+    Replacement(
+        "justfile",
+        "    if [ -f web/package.json ]; then just api-types && cd web && pnpm routes"
+        " && pnpm lint:fix; fi\n",
+        "",
+    ),
+]
+
+
+def strip_blocks(text: str, *, keep: frozenset[str], path: str) -> str:
+    """Drops the marker lines, and the lines of every block not in ``keep``."""
+    kept_lines: list[str] = []
+    open_blocks: list[str] = []
+    for line_number, line in enumerate(text.splitlines(keepends=True), start=1):
+        marker = MARKER.match(line)
+        if marker is None:
+            if all(block in keep for block in open_blocks):
+                kept_lines.append(line)
+            continue
+        closing, block = marker.groups()
+        if not closing:
+            open_blocks.append(block)
+        elif not open_blocks or open_blocks.pop() != block:
+            raise InitProjectError(f"{path}:{line_number}: [/{block}] closes no [{block}]")
+    if open_blocks:
+        raise InitProjectError(f"{path}: [{open_blocks[-1]}] is never closed")
+    return "".join(kept_lines)
+
+
+def _text_files(root: Path) -> list[Path]:
+    found: list[Path] = []
+    for directory, subdirectories, file_names in os.walk(root):
+        subdirectories[:] = sorted(set(subdirectories) - SKIPPED_DIRECTORIES)
+        found += [Path(directory) / file_name for file_name in sorted(file_names)]
+    return found
+
+
+def _read_text(path: Path) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def has_markers(text: str) -> bool:
+    return any(MARKER.match(line) for line in text.splitlines())
+
+
+def plan(root: Path, project: Project) -> tuple[dict[Path, str], list[Path]]:
+    """The new content of every file that changes, and the paths to delete."""
+    deleted = [root / path for path in WEB_PATHS] if not project.with_web else []
+    keep = frozenset({"web-only"} if project.with_web else set())
+
+    contents: dict[Path, str] = {}
+    for path in _text_files(root):
+        if any(path == gone or gone in path.parents for gone in deleted):
+            continue
+        text = _read_text(path)
+        if text is not None and has_markers(text):
+            contents[path] = strip_blocks(text, keep=keep, path=str(path.relative_to(root)))
+
+    replacements = identity_replacements(project)
+    if not project.with_web:
+        replacements += NO_WEB_REPLACEMENTS
+    for replacement in replacements:
+        path = root / replacement.path
+        if path not in contents:
+            if not path.exists():
+                raise InitProjectError(f"{replacement.path} is missing")
+            contents[path] = path.read_text(encoding="utf-8")
+        found = contents[path].count(replacement.old)
+        if found != 1:
+            raise InitProjectError(
+                f"{replacement.path}: expected {replacement.old!r} once, found it {found} times"
+            )
+        contents[path] = contents[path].replace(replacement.old, replacement.new)
+    return contents, deleted
+
+
+def init_project(root: Path, project: Project) -> list[Path]:
+    """Applies the plan; returns the paths it changed or deleted."""
+    contents, deleted = plan(root, project)
+    for path in deleted:
+        if path.is_dir():
+            shutil.rmtree(path)
+        elif path.exists():
+            path.unlink()
+    for path, text in contents.items():
+        path.write_text(text, encoding="utf-8")
+    return sorted(contents) + deleted
