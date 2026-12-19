@@ -1,4 +1,4 @@
-"""init-project: the template's identity becomes the project's, blocks go, web/ optionally."""
+"""scaffold.project: the template's identity becomes the project's, blocks go, web/ optionally."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from scaffold.project import (
     InitProjectError,
     Project,
     init_project,
+    main,
     plan,
     strip_blocks,
 )
@@ -79,8 +80,6 @@ class TestProject:
 def test_the_template_is_in_the_shape_init_project_expects(with_web: bool) -> None:
     """GIVEN this repository WHEN planning a project THEN every identity text is found
     once and every block is balanced. Fails when a template edit moves one."""
-    if not (REPOSITORY_ROOT / "copier.yml").exists():
-        pytest.skip("a project made from the template: init-project already ran")
     plan(
         REPOSITORY_ROOT, Project(PROJECT.name, PROJECT.slug, PROJECT.description, with_web=with_web)
     )
@@ -106,8 +105,6 @@ def _marked_files(root: Path) -> list[str]:
 class TestInitProject:
     @pytest.fixture
     def root(self, tmp_path: Path) -> Path:
-        if not (REPOSITORY_ROOT / "copier.yml").exists():
-            pytest.skip("a project made from the template: init-project already ran")
         return _copy_of_the_template(tmp_path / "project")
 
     def test_the_project_takes_its_identity(self, root: Path) -> None:
@@ -123,6 +120,7 @@ class TestInitProject:
         assert "PG_DATABASE=shelf_life" in (root / ".env.tpl").read_text()
         assert '"name": "shelf-life"' in (root / "web/package.json").read_text()
         assert _marked_files(root) == []
+        assert not (root / "src/scaffold/project.py").exists()
 
     def test_without_web_nothing_of_it_is_left(self, root: Path) -> None:
         init_project(root, Project(PROJECT.name, PROJECT.slug, PROJECT.description, with_web=False))
@@ -133,3 +131,12 @@ class TestInitProject:
         justfile = (root / "justfile").read_text()
         assert "pnpm" not in justfile
         assert "check: lint lint-imports test\n" in justfile
+
+
+def test_the_command_refuses_a_bad_slug_without_writing(tmp_path: Path) -> None:
+    exit_code = main(
+        ["--name", "X", "--slug", "Not_Kebab", "--description", "x", "--root", str(tmp_path)]
+    )
+
+    assert exit_code == 1
+    assert list(tmp_path.iterdir()) == []

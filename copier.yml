@@ -1,5 +1,5 @@
 # Copier template: `copier copy --trust gh:sleao/fastapi-template my-app`.
-# Every file is copied as is; `init-project` (src/scaffold/project.py) then
+# Every file is copied as is; src/scaffold/project.py then
 # gives the copy the project's identity, so this repository stays a working,
 # tested project itself. `--trust` is for that task.
 
@@ -76,8 +76,7 @@ _tasks:
       - "{{ _copier_python }}"
       - -B
       - -m
-      - scaffold
-      - init-project
+      - scaffold.project
       - --name
       - "{{ project_name }}"
       - --slug

@@ -1,4 +1,6 @@
-"""Turns a fresh copy of the template into a project (``init-project``).
+"""Turns a fresh copy of the template into a project.
+
+``python -m scaffold.project --name ... --slug ... --description ... [--no-web]``
 
 Copier runs it (``copier.yml``) right after it copies the template, on every
 ``copier copy`` and on the fresh copies ``copier update`` makes to compute its
@@ -12,17 +14,23 @@ diff, so a project and its updates go through the same steps:
    ``web/``. A marker is a line of its own, as a ``#``, ``//`` or ``<!-- -->``
    comment. The marker lines always go.
 3. **No web/** (``--no-web``): web/ and everything only it uses are deleted.
+4. **This file** and its test are deleted: a project never runs it again
+   (``copier update`` runs the new template's copy).
 
 Everything is planned and checked before a file is written. The template repo
 itself never runs this: it stays a working project with its markers.
+Standard library only, and no syntax newer than Python 3.10: it runs on the
+Python that runs Copier, before any dependency is installed.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
 import shutil
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,6 +50,8 @@ WEB_PATHS = (
     ".claude/rules/web-features.md",
     "src/scaffold/templates/web",
 )
+# The template's own machinery, deleted from every project.
+TEMPLATE_PATHS = ("src/scaffold/project.py", "tests/scaffold/test_project.py")
 # Never scanned for markers: dependencies, caches, generated output.
 SKIPPED_DIRECTORIES = frozenset(
     {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", "dist"}
@@ -207,7 +217,9 @@ def has_markers(text: str) -> bool:
 
 def plan(root: Path, project: Project) -> tuple[dict[Path, str], list[Path]]:
     """The new content of every file that changes, and the paths to delete."""
-    deleted = [root / path for path in WEB_PATHS] if not project.with_web else []
+    deleted = [root / path for path in TEMPLATE_PATHS]
+    if not project.with_web:
+        deleted += [root / path for path in WEB_PATHS]
     keep = frozenset({"web-only"} if project.with_web else set())
 
     contents: dict[Path, str] = {}
@@ -247,3 +259,25 @@ def init_project(root: Path, project: Project) -> list[Path]:
     for path, text in contents.items():
         path.write_text(text, encoding="utf-8")
     return sorted(contents) + deleted
+
+
+def main(arguments: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m scaffold.project")
+    parser.add_argument("--name", required=True, help="as people read it: My App")
+    parser.add_argument("--slug", required=True, help="kebab-case: my-app")
+    parser.add_argument("--description", required=True, help="one line")
+    parser.add_argument("--web", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
+    parsed = parser.parse_args(arguments)
+    try:
+        project = Project(parsed.name, parsed.slug, parsed.description, with_web=parsed.web)
+        changed = init_project(parsed.root, project)
+    except InitProjectError as error:
+        print(f"init-project: {error}", file=sys.stderr)
+        return 1
+    print(f"init-project: {project.name}, {len(changed)} paths changed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
