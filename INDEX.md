@@ -7,8 +7,7 @@
 
 | Module | Purpose | Router | Public façade |
 | --- | --- | --- | --- |
-| `catalog` | Products (CRUD + discontinue) | `src/api/catalog/entrypoints/api.py` | `service_layer.{queries,commands}`, `domain.{events.public,commands,errors}` |
-| `ordering` | Orders; reads catalog via façade; reacts to `ProductDiscontinued` | `src/api/ordering/entrypoints/api.py` | `service_layer.{queries,commands}`, `domain.{events.public,commands,errors}` |
+| `<module>` | A business capability (`just new-module`) | `src/api/<module>/entrypoints/api.py` | `service_layer.{queries,commands}`, `domain.{events.public,commands,errors}` |
 | `eventing` | Outbox, relay, delivery to each consumer, failures and dead letters | `src/api/eventing/entrypoints/api.py` | none: modules use `shared.infrastructure.subscriptions` |
 
 Each module is a `domain → adapters → service_layer → entrypoints` stack.
@@ -33,9 +32,21 @@ Each module is a `domain → adapters → service_layer → entrypoints` stack.
 | Path | Purpose |
 | --- | --- |
 | `src/scaffold/` | `just new-module`: names, template rendering, wiring at `[new-module:<slot>]` markers |
-| `src/scaffold/templates/{backend,web}/` | The generated module's files (`[[token]]` placeholders) |
+| `src/scaffold/templates/` | The generated module's files (`[[token]]` placeholders) |
 | `src/scaffold/edits.py` | Every place a module gets listed, as data |
 
+<!-- [template-only] -->
+## Template
+
+| Path | Purpose |
+| --- | --- |
+| `copier.yml` | The questions and the tasks Copier runs (`scaffold.project`, a first module) |
+| `src/scaffold/project.py` | Gives a fresh copy the project's identity; deleted from the project after |
+| `{{ _copier_conf.answers_file }}.jinja` | Becomes a project's `.copier-answers.yml`, for `copier update` |
+| `.github/workflows/template.yml` | `just scaffold-check` and `just template-check`; template only |
+<!-- [/template-only] -->
+
+<!-- [web-only] -->
 ## Frontend (`web/`, see `docs/frontend.md`)
 
 | Path | Purpose |
@@ -46,16 +57,18 @@ Each module is a `domain → adapters → service_layer → entrypoints` stack.
 | `web/src/shared/api/` | Typed client, `ApiError`, query client, generated `schema.gen.ts` |
 | `web/src/shared/components/` | The app's composites; `ui/` is vendored Untitled UI (never edited) |
 | `web/.dependency-cruiser.cjs` | The frontend's import contracts |
+<!-- [/web-only] -->
 
 ## Tooling
 
 | Command | What it does |
 | --- | --- |
 | `just dev-api` | Run the API via `uvicorn --factory api.entrypoints.main:create_app` |
-| `just lint-imports` | Run the 5 import-linter contracts |
+| `just lint-imports` | Run the import-linter contracts |
 | `just worker` / `just tasks-schema` | The task worker on its own / procrastinate's tables |
 | `just arch-test` | Run `tests/architecture/` |
 | `just test` | Full pytest suite |
+| `just check` | Every gate, as CI (`.github/workflows/ci.yml`) runs it |
 | `just db` / `just apply-migration` | Postgres + migrations |
 
 ## Architecture tests (`tests/architecture/`)

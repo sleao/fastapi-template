@@ -2,10 +2,10 @@ import { ApiError, isNotFoundError } from "@/shared/api/api-error";
 
 describe("ApiError", () => {
   it("reads the detail and code of a domain error body", () => {
-    const error = new ApiError(409, { detail: "SKU taken", code: "sku_taken" });
+    const error = new ApiError(409, { detail: "Number taken", code: "number_taken" });
 
-    expect(error.message).toBe("SKU taken");
-    expect(error.code).toBe("sku_taken");
+    expect(error.message).toBe("Number taken");
+    expect(error.code).toBe("number_taken");
   });
 
   it("joins the messages of FastAPI's request validation error", () => {

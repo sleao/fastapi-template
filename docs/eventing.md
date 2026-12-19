@@ -1,7 +1,7 @@
 # Eventing
 
 Events between modules, and work that runs after a commit. The design follows
-the eventing of a production modular monolith this template came out of. It
+the eventing of a production modular monolith this one came out of. It
 drops the cloud-specific parts and puts the transport behind a port.
 
 ```
@@ -15,7 +15,7 @@ relay (procrastinate periodic task, every 2 s)
         ▼
 EventTransport.publish ──▶ procrastinate job `eventing.deliver` (queue `eventing`)
         │
-worker ──▶ deliver_event(delivery, attempt, catalog, unit_of_work)
+worker ──▶ deliver_event(delivery, attempt, subscriptions, unit_of_work)
         ├─ inline:   handler(event, uow) + eventing_processed row, one transaction
         ├─ deferred: handler(event) -> command | None, `runs(command, uow)`, then processed
         └─ failure:  eventing_failures (retrying → dead), raise for a retry, until the last
@@ -39,7 +39,7 @@ once, and each handler is written to be safe under that.
   first handler in another module. `tests/architecture/test_events.py` fails on
   a public event that no other module handles. `Subscription` refuses a handler
   for another module's private event as soon as it is declared.
-- Name it as a fact (`ProductDiscontinued`), never as an instruction to one
+- Name it as a fact (`InvoiceSettled`), never as an instruction to one
   consumer. Set `name` (unique, `"<module>.<snake_case>"`, and never renamed
   once handled) and `schema_version`. `source` comes from the module.
 - An event carries no actor. Its `correlation_id` (from the request's
@@ -54,18 +54,22 @@ once, and each handler is written to be safe under that.
 
 ## Handling an event
 
-In the consuming module's `entrypoints/event_handlers.py`:
+In the consuming module's `entrypoints/event_handlers.py`, say a `shipping`
+module reacting to a `billing` module's public `InvoiceSettled`:
 
 ```python
-events = EventHandlers(consumer="ordering")
+events = EventHandlers(consumer="shipping")
 
-@events.handle(ProductDiscontinued)                 # inline
-async def flag_open_orders(event, unit_of_work): ...
+@events.handle(InvoiceSettled)                      # inline
+async def release_shipment(event, unit_of_work): ...
 
-@events.handle(ProductDiscontinued, deferred=True, runs=notify_customers)
-def notify(event) -> NotifyCustomers | None:        # deferred: pure, sync
-    return NotifyCustomers(product_id=event.product_id)
+@events.handle(InvoiceSettled, deferred=True, runs=notify_carrier)
+def book_pickup(event) -> NotifyCarrier | None:     # deferred: pure, sync
+    return NotifyCarrier(invoice_id=event.invoice_id)
 ```
+
+`tests/integration/test_event_delivery.py` runs this path end to end over
+procrastinate's in-memory queue.
 
 - **Inline:** Postgres work only, through the unit of work it is given. Its
   work and the `eventing_processed` row commit together, so its effect happens

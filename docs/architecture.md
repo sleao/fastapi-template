@@ -30,7 +30,7 @@ entrypoints  →  service_layer  →  adapters  →  domain  ←  settings
 | `entrypoints`   | everything below                  | —                                                |
 
 - **domain** — framework-free dataclasses (`models.py`), commands, events,
-  errors, enums. Aggregates carry behaviour (`Product.discontinue()`); they are
+  errors, enums. Aggregates carry behaviour (`Invoice.settle()`); they are
   pure, not anemic. Mapped entities are mutable/unslotted (SQLAlchemy hydrates
   them in place); commands and events are frozen + slotted.
 - **adapters** — `orm.py` maps domain dataclasses to tables _imperatively_
@@ -54,13 +54,13 @@ api.<other>.domain.commands
 api.<other>.domain.errors
 ```
 
-Everything else is forbidden. Worked example: `ordering.place_order` needs to
-validate a product and snapshot its price. It calls
-`api.catalog.service_layer.queries.get_product` (façade) under the _same_ UoW,
-and honours catalog's orderability rule by reading the returned aggregate's
-`is_orderable` **property** — so it never imports catalog's status enum or
-models. When you're tempted to import a sibling's internals, expose a query
-handler or a domain property instead.
+Everything else is forbidden. Take a hypothetical `shipping.dispatch_shipment` that
+may only ship a settled invoice. It calls
+`api.billing.service_layer.queries.get_invoice` (façade) under the _same_ UoW,
+and honours billing's rule by reading the returned aggregate's `is_settled`
+**property**, so it never imports billing's status enum or models. When you're
+tempted to import a sibling's internals, expose a query handler or a domain
+property instead.
 
 ## The Unit of Work
 
@@ -71,12 +71,15 @@ reentrant, and only the outermost block commits. This lets a handler compose
 other handlers — including across modules — under one atomic transaction:
 
 ```python
-async with unit_of_work:                      # depth 1, opens session
-    product = await get_product(id, unit_of_work)   # depth 2 in/out, no commit
-    order = await unit_of_work.ordering_orders.add(...)
-    await unit_of_work.commit()                # records intent
+async with unit_of_work:                              # depth 1, opens session
+    invoice = await get_invoice(invoice_id, unit_of_work)  # depth 2 in/out, no commit
+    shipment = await unit_of_work.shipping_shipments.add(...)
+    await unit_of_work.commit()                        # records intent
 # outermost __aexit__ -> single COMMIT (or ROLLBACK on exception)
 ```
+
+`tests/integration/test_unit_of_work_composition.py` holds this to the real
+`SqlAlchemyUnitOfWork`: a failure after the inner handler's commit undoes both.
 
 Repositories are typed against their abstract bases on `AbstractUnitOfWork`, so
 tests substitute `FakeUnitOfWork` (`tests/fakes.py`) with in-memory repos and no
@@ -102,9 +105,9 @@ the handler rules and how to swap the transport are in `docs/eventing.md`.
 The service layer raises `DomainError` subclasses (`NotFoundError`,
 `ForbiddenError`, `ConflictError`, `ValidationError`). `create_app()` registers
 one translator per base class; subclasses inherit dispatch, so
-`ProductNotFoundError(NotFoundError)` returns 404 with no extra wiring. A
-`ValidationError` may attach a `payload` dict (e.g. `{"code": "duplicate_sku"}`)
-merged into the 422 body for a stable machine-readable code.
+`InvoiceNotFoundError(NotFoundError)` returns 404 with no extra wiring. Any
+`DomainError` may attach a `payload` dict (e.g. `{"code": "duplicate_number"}`)
+merged into the body for a stable machine-readable code.
 
 ## The contracts (`pyproject.toml` → `[tool.importlinter]`)
 
@@ -119,9 +122,14 @@ merged into the 422 body for a stable machine-readable code.
    `pydantic`, `starlette`.
 4. **Service layer is framework-free** — `service_layer/` can't import `fastapi`,
    `starlette` or `procrastinate`.
-5. **Business modules don't know the task queue** — `catalog` / `ordering` can't
+5. **Business modules don't know the task queue** — no business module may
    import `procrastinate` or the shared task app, so swapping the transport
    touches only `eventing`.
+
+`just new-module` adds each module to every contract. With no business module
+yet, contract 1 has only `eventing` and contract 5 nothing to check;
+import-linter warns that the façade carve-outs match no import until a module
+uses them.
 
 `tests/architecture/` backs these with runtime checks (`lint-imports` passes,
 no ORM tokens in `domain/`, UoW wiring present, routers mounted, event
@@ -134,7 +142,7 @@ Business tables are mapped imperatively in each module's `adapters/orm.py`.
 `register_all_orm_mappings()` (`shared/infrastructure/database.py`) imports every
 `orm.py` so the `map_imperatively(...)` side effects register against the shared
 `mapper_registry`. Both `create_app()` and Alembic `migrations/env.py` call it,
-so autogenerate sees every table. **Add one line there per new module.**
+so autogenerate sees every table. `just new-module` adds a module's line.
 
 ## Authentication seam
 

@@ -15,9 +15,9 @@ Untitled UI on react-aria-components, Vitest + Testing Library + MSW,
 ```
 web/src/
 ├── main.tsx                 # mounts providers + router
-├── app/                     # composition root: router, providers, app shell
+├── app/                     # composition root: router, providers, app shell, navigation
 ├── routes/                  # TanStack Router file routes (pages): compose features
-├── features/<module>/       # one per backend module (catalog, ordering, …)
+├── features/<module>/       # one per backend module (just new-module)
 │   ├── index.ts             #   the façade: the only file others import
 │   ├── types.ts             #   domain types, pure TypeScript
 │   ├── <entity>.dto.ts      #   wire types, re-exported from schema.gen.ts
@@ -72,14 +72,14 @@ Pydantic schema, run `just api-types` and commit the result; `just
 api-types-check` (part of `just check`) fails when it is stale. A renamed field
 then fails `tsc` in the mapper, the one place that reads the wire shape.
 
-`dto.ts` files only re-export from it (`components["schemas"]["ProductResponse"]`).
+`dto.ts` files only re-export from it (`components["schemas"]["InvoiceResponse"]`).
 Every mapper maps an enum through an exhaustive `Record<DtoEnum, DomainEnum>`, so
 a value the backend adds fails `tsc` until it is mapped.
 
 ## Server state
 
 - Each entity's hooks live in `<entity>.queries.ts`: a key factory
-  (`productKeys`), `queryOptions` builders (shared by hooks and route loaders),
+  (`invoiceKeys`), `queryOptions` builders (shared by hooks and route loaders),
   `use<Entity>` hooks and mutations.
 - A query function calls `unwrap(await apiClient.GET(...))`, which returns the
   data or throws an `ApiError` (`status`, `detail`, `code`), and maps the result
@@ -112,7 +112,7 @@ List filters and paging live in the URL (`validateSearch` with Zod).
 Build every form with `useAppForm` (`shared/form/form.ts`): one Zod schema,
 passed as both the `onBlur` and `onSubmit` validator. Form values are strings,
 as inputs hold them; the feature's `<entity>.schema.ts` converts them to the
-domain (`toProductDraft`) and back. After a successful save,
+domain (`toInvoiceDraft`) and back. After a successful save,
 `formApi.reset(value)` makes the saved values the new clean state. A new kind of
 field gets a component in `shared/form/fields.tsx` and an entry in `form.ts`.
 
@@ -151,8 +151,9 @@ in `api/shared/infrastructure/auth.py`; wire the real provider in both places.
 `just new-module <module> <entity>` writes the backend module and its feature
 together: `types.ts`, dto, mapper, schema, queries, the table, form, create
 dialog, edit form and delete button, `index.ts`, the list and detail pages
-under `routes/<entities>/`, their tests, a navigation entry, a default MSW
-handler and a `build<Entity>Dto` fixture. Its templates live in
+under `routes/<entities>/`, their tests, a navigation entry
+(`app/navigation.ts`), a default MSW handler (`emptyListHandler`) and a
+`build<Entity>Dto` fixture. Its templates live in
 `src/scaffold/templates/web/`.
 
 By hand, for a feature over an existing module:
@@ -161,7 +162,7 @@ By hand, for a feature over an existing module:
 2. `mkdir -p web/src/features/<module>/components` with `types.ts`,
    `<entity>.dto.ts`, `<entity>.mapper.ts`, `<entity>.queries.ts`, `index.ts`
    (plus `<entity>.schema.ts` when it has a form).
-3. The pages under `web/src/routes/<path>/`, then `pnpm routes`, and a link in
-   `app/app-shell.tsx`.
+3. The pages under `web/src/routes/<path>/`, then `pnpm routes`, and an entry
+   in `app/navigation.ts` (the header and the home page list it).
 4. Tests: mapper and schema units, a queries test, a route test.
 5. `just lint-web` and `just test-web`.

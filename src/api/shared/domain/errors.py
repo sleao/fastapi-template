@@ -1,10 +1,10 @@
 """Domain error base hierarchy.
 
-Module-specific errors (e.g. ``ProductNotFoundError``) subclass these in each
+Module-specific errors (e.g. ``InvoiceNotFoundError``) subclass these in each
 module's ``domain/errors.py``. The composition root translates each base class
 to an HTTP status via ``app.exception_handler`` (see
 ``api.entrypoints._error_handlers``). Subclasses inherit dispatch automatically,
-so ``ProductNotFoundError(NotFoundError)`` is caught by the 404 handler with no
+so ``InvoiceNotFoundError(NotFoundError)`` is caught by the 404 handler with no
 extra wiring.
 
 These are pure-Python exceptions: the domain and service layers raise them and

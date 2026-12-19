@@ -2,7 +2,7 @@
 
 Registered by ``create_app()`` so the service layer can raise typed domain
 errors and never touch ``HTTPException``. Subclasses inherit dispatch via
-FastAPI's exception lookup, e.g. ``ProductNotFoundError(NotFoundError)`` → 404.
+FastAPI's exception lookup, e.g. ``InvoiceNotFoundError(NotFoundError)`` → 404.
 
 Any ``DomainError`` may attach a ``payload`` dict (e.g. ``{"code": "..."}``)
 that is merged into the JSON body, so clients can branch on a stable

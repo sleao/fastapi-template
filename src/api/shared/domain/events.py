@@ -54,7 +54,7 @@ class Event:
 
 
 def declaring_module(event_type: type[Event]) -> str | None:
-    """``catalog`` for ``api.catalog.domain.events.public``; None outside a module's domain."""
+    """``billing`` for ``api.billing.domain.events.public``; None outside a module's domain."""
     parts = event_type.__module__.split(".")
     if parts[0] != "api" or "domain" not in parts[2:]:
         return None

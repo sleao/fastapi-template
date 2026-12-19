@@ -17,7 +17,7 @@ def test_create_app_mounts_the_system_routes() -> None:
 
 
 def test_every_gathered_handler_reaches_the_subscription_catalog() -> None:
-    """GIVEN every module's handlers WHEN eventing builds its catalog THEN it holds
+    """GIVEN every module's handlers WHEN eventing builds its subscription catalog THEN it holds
     each of their subscriptions."""
     declared = [
         subscription

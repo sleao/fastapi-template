@@ -52,7 +52,7 @@ def string_enum(enum_type: type[Enum], *, length: int = 32) -> SqlEnum:
     """A column storing the enum's values as plain strings, read back as the enum.
 
     A bare ``String`` column hands back ``str``, and the domain's identity checks
-    (``status is Status.ACTIVE``) then fail on every row read from the
+    (``status is InvoiceStatus.OPEN``) then fail on every row read from the
     database. No native PG enum, so adding a member needs no migration.
     """
     return SqlEnum(

@@ -19,7 +19,7 @@ Applies to UI under `web/src/`.
   second feature uses it.
 - Icons come from `@untitledui/icons`.
 - Tailwind class names are static strings; pick between variants with a lookup
-  map of full class strings (`STATUS_COLOR` in `product-status-badge.tsx`).
+  map of full class strings (`const STATUS_COLOR: Record<Status, string>`).
 - Money and numbers are written through `shared/utils/format.ts`.
 - Tables hide secondary columns below `md` (`max-md:hidden`) so a phone shows
   every remaining column without a horizontal scroll.

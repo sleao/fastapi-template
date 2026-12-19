@@ -11,7 +11,7 @@ Applies to `src/api/<module>/domain/**`.
   for commands and events (never mapped).
 - "Pure" means **framework-free and I/O-free — not anemic**. Aggregate roots
   carry behaviour (methods that enforce invariants or evolve their own state),
-  e.g. `Product.discontinue()`, `Order.cancel()`.
+  e.g. `Invoice.settle()`, `Reservation.cancel()`.
 - Errors are `DomainError` subclasses (`NotFoundError`, `ForbiddenError`,
   `ConflictError`, `ValidationError`) from `api.shared.domain.errors` — never
   `HTTPException`.

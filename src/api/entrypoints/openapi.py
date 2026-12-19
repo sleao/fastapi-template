@@ -1,6 +1,6 @@
 """Print the API's OpenAPI document as JSON, without starting a server.
 
-``just web-api-types`` feeds it to ``openapi-typescript``, which writes
+``just api-types`` feeds it to ``openapi-typescript``, which writes
 ``web/src/shared/api/schema.gen.ts``: the frontend's wire types come from the
 same Pydantic schemas the routers serialise with, so a renamed field breaks
 ``tsc`` instead of a screen.

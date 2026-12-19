@@ -1,6 +1,6 @@
 /**
  * The frontend's import contracts: the web counterpart of the import-linter
- * contracts in ../pyproject.toml. `just web-lint-boundaries` runs them; each
+ * contracts in ../pyproject.toml. `just lint-web` runs them; each
  * rule's comment says why it exists. docs/frontend.md has the whole picture.
  *
  * A feature (src/features/<name>/) mirrors a backend module:

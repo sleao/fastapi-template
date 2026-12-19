@@ -35,7 +35,7 @@ async def settle_invoice(unit_of_work: AbstractUnitOfWork) -> Event:
     return event
 
 
-async def ship_order(unit_of_work: AbstractUnitOfWork, *, refuse: bool = False) -> None:
+async def dispatch_shipment(unit_of_work: AbstractUnitOfWork, *, refuse: bool = False) -> None:
     """The calling module's command: settles through the façade, then does its own part."""
     async with unit_of_work:
         await settle_invoice(unit_of_work)
@@ -56,7 +56,7 @@ class TestComposedHandlers:
     ) -> None:
         """GIVEN a command calling another's façade handler WHEN it completes
         THEN both changes are committed."""
-        await ship_order(SqlAlchemyUnitOfWork(session_factory))
+        await dispatch_shipment(SqlAlchemyUnitOfWork(session_factory))
 
         assert await _outbox_size(session_factory) == 2
 
@@ -66,7 +66,7 @@ class TestComposedHandlers:
         """GIVEN the inner handler committed WHEN the outer one then raises
         THEN neither change is kept: the inner commit only recorded intent."""
         with pytest.raises(ShipmentRefusedError):
-            await ship_order(SqlAlchemyUnitOfWork(session_factory), refuse=True)
+            await dispatch_shipment(SqlAlchemyUnitOfWork(session_factory), refuse=True)
 
         assert await _outbox_size(session_factory) == 0
 

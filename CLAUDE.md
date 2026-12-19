@@ -1,13 +1,33 @@
 This file provides guidance to Claude Code (claude.ai/code) and other AI agents
 working in this repository. These instructions OVERRIDE default behavior.
 
-This is a **bootstrap template**: a modular-monolith FastAPI app in the
-**cosmic-python** layout, with a React frontend in `web/` laid out the same way
-(one feature per backend module). Copy it, rename the example modules
-(`catalog`, `ordering`), and build your own. The architecture is enforced by
-tooling (`import-linter` + `tests/architecture/` on the backend,
-`dependency-cruiser` on the frontend), so the rules below are checkable, not
-just advisory.
+A modular-monolith FastAPI app in the **cosmic-python** layout. Business
+modules are generated (`just new-module`) and talk to each other only through a
+public façade. The architecture is enforced by tooling (`import-linter` +
+`tests/architecture/`), so the rules below are checkable, not just advisory.
+
+<!-- [web-only] -->
+The React frontend in `web/` is laid out the same way, one feature per backend
+module, with its boundaries checked by `dependency-cruiser`.
+<!-- [/web-only] -->
+
+<!-- [template-only] -->
+## This repository is a Copier template
+
+Projects are made from it with `copier copy --trust gh:sleao/fastapi-template
+<dir>` (`copier.yml`). Every file is copied as is, then
+`python -m scaffold.project` (`src/scaffold/project.py`) gives the copy its
+identity, then deletes itself: the exact texts it replaces are listed there. Lines between
+`[template-only]` markers (like this section) leave every project; lines
+between `[web-only]` markers leave a project made without `web/`. Keep both
+balanced and on lines of their own, and never inside a Markdown table.
+`just template-check` makes a project with and one without `web/` and runs
+every gate in each; `.github/workflows/template.yml` runs it, and projects
+don't get that workflow.
+
+It ships no business module, so it stays a project with zero of them: every
+gate must pass empty, after one `just new-module`, and after two.
+<!-- [/template-only] -->
 
 ## Hard Rules
 
@@ -18,8 +38,11 @@ loop targets, comprehension binds. No single-letter or abbreviated names (`r`,
 `b`, `uow`, `cmd`, `idx`, `cb`, etc.) even in one-liners. Prefer `for row in rows`,
 `unit_of_work` over `uow`, `command` over `cmd`. Narrow exceptions: `i`/`j`/`k`
 for numeric counters, `x`/`y` for coordinates. Rename short names you encounter
-while editing. Same rule in `web/` (`.map((product) => product.id)`), where
-ESLint's `id-length` enforces it.
+while editing.
+<!-- [web-only] -->
+Same rule in `web/` (`.map((invoice) => invoice.id)`), where ESLint's
+`id-length` enforces it.
+<!-- [/web-only] -->
 
 **Imports:** All imports go at module top-level — never inside a function or
 method body. The one sanctioned exception is the deferred imports in
@@ -28,8 +51,7 @@ break a load-time cycle and are documented `import-linter` carve-outs.
 
 ## Commands
 
-Requires: Python 3.14+, `uv`, `just`, Docker (for Postgres); Node 22+ and
-`pnpm` for `web/`.
+Requires: Python 3.14+, `uv`, `just`, Docker (for Postgres).
 
 ```
 just dev-api            # Run the API locally (hot-reload, :8000, Swagger at /api/v1/docs)
@@ -39,18 +61,26 @@ just worker             # Run the task worker apart (with EVENTING_WORKER=off on
 just create-migration "msg"  # Autogenerate an Alembic migration
 just apply-migration    # Apply pending migrations
 just test               # Run the full test suite
-just test tests/catalog # Run one module's tests
+just test tests/eventing  # Run one module's tests
 just arch-test          # Run tests/architecture/
 just lint               # ruff check + format check
 just lint-imports       # Run the import-linter contracts
+just check              # Every gate (what CI runs)
+just new-module <module> <entity>  # Generate a module (see below)
+just scaffold-check     # Generate a module in a throwaway copy and run `just check` on it
+```
+
+<!-- [web-only] -->
+`web/` needs Node 22+ and `pnpm`:
+
+```
+just install-web        # Install its dependencies
 just dev-web            # Frontend dev server (:5173, proxies /api to :8000)
 just api-types          # Regenerate web/src/shared/api/schema.gen.ts after an API change
 just lint-web           # ESLint + tsc + dependency-cruiser contracts
 just test-web           # Vitest
-just check              # Every gate, back and front
-just new-module <module> <entity>  # Generate a module, API and web (see below)
-just scaffold-check     # Generate a module in a throwaway copy and run `just check` on it
 ```
+<!-- [/web-only] -->
 
 ## Architecture
 
@@ -58,12 +88,10 @@ Each business capability is a self-contained **module** with its own
 `domain → adapters → service_layer → entrypoints` stack. Modules talk to each
 other **only** through a public façade.
 
-**Modules** (the two shipped are examples — rename/replace them):
+**Packages** under `src/api/` besides the business modules:
 
-| Module | Concerns |
+| Package | Concerns |
 | --- | --- |
-| `api/catalog` | Products: create/update/discontinue, list (a *producer* of events) |
-| `api/ordering` | Orders: place/cancel; validates products via the catalog façade; *subscribes* to catalog events |
 | `api/eventing` | Events between modules: the outbox, the relay, delivery to each consumer's handler, failures and dead letters (`/eventing/failures`) |
 | `api/shared` | Cross-cutting kernel: UoW, the `Event` envelope, `EventHandlers`, the task app, base errors, DB, settings, schemas, auth seam |
 | `api/entrypoints` | Composition root (`create_app`), lifespan, the standalone worker, every module's event handlers (`eventing.py`), root settings, error handlers |
@@ -88,11 +116,12 @@ entrypoints  →  service_layer  →  adapters  →  domain  ←  settings
 **Public façade** — the only sanctioned cross-module imports:
 
 ```python
-from api.catalog.service_layer.queries import get_product      # reads
-from api.catalog.service_layer.commands import create_product   # writes
-from api.catalog.domain.events.public import ProductDiscontinued  # public events only
-from api.catalog.domain.commands import DiscontinueProduct
-from api.catalog.domain.errors import ProductNotFoundError
+# From a hypothetical `shipping` module, reaching a `billing` module:
+from api.billing.service_layer.queries import get_invoice       # reads
+from api.billing.service_layer.commands import settle_invoice   # writes
+from api.billing.domain.events.public import InvoiceSettled     # public events only
+from api.billing.domain.commands import SettleInvoice
+from api.billing.domain.errors import InvoiceNotFoundError
 ```
 
 Anything else (`api.<other>.adapters.*`, `api.<other>.entrypoints.*`,
@@ -117,7 +146,7 @@ Read the relevant one before editing a layer.
 - **Depth-counted UnitOfWork** (`shared/infrastructure/unit_of_work.py`):
   `async with unit_of_work:` is reentrant; only the outermost block commits, so
   a handler can compose other handlers under one transaction. The UoW holds
-  every module's repositories (`unit_of_work.catalog_products`, …) on one
+  every module's repositories (`unit_of_work.<module>_<entities>`) on one
   session. It is the Postgres transaction boundary.
 - **Domain models** are framework-free dataclasses in `domain/models.py`,
   mapped imperatively in `adapters/orm.py` via
@@ -142,6 +171,7 @@ Read the relevant one before editing a layer.
 - **Schemas** inherit `BaseSchema` (camelCase on the wire). Reuse
   `PaginationParams` / `PaginationMeta`.
 
+<!-- [web-only] -->
 ## Frontend
 
 `web/` mirrors the backend: `web/src/features/<module>/` per module, reached
@@ -150,6 +180,7 @@ types are generated from the API's OpenAPI (`just api-types`), never written by
 hand. `docs/frontend.md` is the whole design (layout, contracts, route states,
 forms, Untitled UI, tests): read it before working in `web/`. Per-file rules
 load from `.claude/rules/web-*.md`.
+<!-- [/web-only] -->
 
 ## Adding a new module
 
@@ -161,12 +192,12 @@ just create-migration "add <module>" && just apply-migration
 ```
 
 It writes a working module: one aggregate (`name`, `description`), CRUD over
-`/<entities>`, a private `<Entity>Created` event, tests at every layer, and,
-when `web/` exists, its feature and list/detail pages. It connects it
+`/<entities>`, a private `<Entity>Created` event and tests at every layer
+(plus, with `web/`, its feature and list/detail pages). It connects it
 everywhere a module is listed (`register_all_orm_mappings()`, the unit of
 work, `create_app()`, `EVENT_HANDLERS`, root settings, the `import-linter`
-contracts, `tests/fakes.py`, `tests/factory.py`, the web navigation and MSW
-defaults), then regenerates the API types and the route tree. From there,
+contracts, `tests/fakes.py`, `tests/factory.py`, and the web navigation, MSW
+defaults, API types and route tree). From there,
 shape the aggregate: fields, invariants as domain methods, events.
 
 The connection points are `[new-module:<slot>]` comments in those files; keep
@@ -184,7 +215,11 @@ live in `tests/architecture/`.
 - Group tests in classes by scenario; docstrings follow GIVEN-WHEN-THEN.
 - Use `tests/factory.py` to build domain objects; `tests/fakes.py` for the
   in-memory UoW + repositories (service-layer and router tests need no DB).
-- Adapter tests run against in-memory SQLite (`db_session` fixture) — no Docker.
+- Adapter tests run against in-memory SQLite (`db_session` fixture) — no Docker;
+  `session_factory` gives a real `SqlAlchemyUnitOfWork` the same database.
+- Cross-module flows with no module to borrow (eventing's own tests, the
+  integration tests) use test-local stand-ins: `tests/eventing/events.py`
+  declares a `billing` module's events.
 - Override dependencies via `app.dependency_overrides[dep_fn] = lambda: fake` —
   never patch internals. For router tests override `get_unit_of_work` and
   `get_current_user`.
