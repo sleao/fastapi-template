@@ -19,14 +19,23 @@ Projects are made from it with `copier copy --trust gh:sleao/fastapi-template
 `python -m scaffold.project` (`src/scaffold/project.py`) gives the copy its
 identity, then deletes itself: the exact texts it replaces are listed there. Lines between
 `[template-only]` markers (like this section) leave every project; lines
-between `[web-only]` markers leave a project made without `web/`. Keep both
-balanced and on lines of their own, and never inside a Markdown table.
-`just template-check` makes a project with and one without `web/` and runs
-every gate in each; `.github/workflows/template.yml` runs it, and projects
-don't get that workflow.
+between `[web-only]` markers leave a project made without `web/`, and lines
+between `[eventing-only]` markers one made without eventing
+(`include_eventing=false`), which also loses the paths in `EVENTING_PATHS`
+and procrastinate from `uv.lock`. Keep every block balanced and on lines of
+its own, and never inside a Markdown table. In a file `just new-module` edits,
+put eventing's lines *after* the `[new-module:<slot>]` marker (generated lines
+go before it), so `copier update` can add eventing to a project that has
+modules without a conflict.
+`just template-check` makes a project with `web/` and eventing, one with
+neither, and one with `web/` but no eventing that then adds it with `copier
+update`, and runs every gate in each; `.github/workflows/template.yml` runs
+it, and projects don't get that workflow. Commit before running it: Copier
+renders the committed template.
 
 It ships no business module, so it stays a project with zero of them: every
-gate must pass empty, after one `just new-module`, and after two.
+gate must pass empty, after one `just new-module`, and after two, with
+eventing and without.
 <!-- [/template-only] -->
 
 ## Hard Rules
@@ -56,12 +65,10 @@ Requires: Python 3.14+, `uv`, `just`, Docker (for Postgres).
 ```
 just dev-api            # Run the API locally (hot-reload, :8000, Swagger at /api/v1/docs)
 just db                 # Start PostgreSQL 17 (Docker)
-just tasks-schema       # Create procrastinate's task-queue tables (once per database)
-just worker             # Run the task worker apart (with EVENTING_WORKER=off on the API)
 just create-migration "msg"  # Autogenerate an Alembic migration
 just apply-migration    # Apply pending migrations
 just test               # Run the full test suite
-just test tests/eventing  # Run one module's tests
+just test tests/<module>  # Run one module's tests
 just arch-test          # Run tests/architecture/
 just lint               # ruff check + format check
 just lint-imports       # Run the import-linter contracts
@@ -69,6 +76,15 @@ just check              # Every gate (what CI runs)
 just new-module <module> <entity>  # Generate a module (see below)
 just scaffold-check     # Generate a module in a throwaway copy and run `just check` on it
 ```
+
+<!-- [eventing-only] -->
+Eventing's task queue:
+
+```
+just tasks-schema       # Create procrastinate's task-queue tables (once per database)
+just worker             # Run the task worker apart (with EVENTING_WORKER=off on the API)
+```
+<!-- [/eventing-only] -->
 
 <!-- [web-only] -->
 `web/` needs Node 22+ and `pnpm`:
@@ -92,18 +108,32 @@ other **only** through a public façade.
 
 | Package | Concerns |
 | --- | --- |
+| `api/shared` | Cross-cutting kernel: UoW, the `Event` envelope, base errors, DB, settings, schemas, auth seam |
+| `api/entrypoints` | Composition root (`create_app`), lifespan, the unit of work factory and its event publishers (`unit_of_work.py`), root settings, error handlers |
+
+<!-- [eventing-only] -->
+With eventing:
+
+| Package | Concerns |
+| --- | --- |
 | `api/eventing` | Events between modules: the outbox, the relay, delivery to each consumer's handler, failures and dead letters (`/eventing/failures`) |
-| `api/shared` | Cross-cutting kernel: UoW, the `Event` envelope, `EventHandlers`, the task app, base errors, DB, settings, schemas, auth seam |
-| `api/entrypoints` | Composition root (`create_app`), lifespan, the standalone worker, every module's event handlers (`eventing.py`), root settings, error handlers |
+| `api/shared/infrastructure` | `subscriptions.py` (`EventHandlers`), `tasks.py` (the procrastinate app) |
+| `api/entrypoints` | `eventing.py` (every module's event handlers), `runtime.py` (eventing bound, the task queue, the in-process worker), `worker.py` (the worker on its own) |
+<!-- [/eventing-only] -->
 
 **Entry point:** `src/api/entrypoints/main.py::create_app()` is the composition
 root. It loads ORM mappings, mounts each module's router and registers the
-`DomainError → HTTP` translators; its lifespan opens the database and the task
-queue, binds eventing to every module's handlers (`api/entrypoints/eventing.py`)
-and runs the task worker in-process unless `EVENTING_WORKER=off`. Base path is
-`/api/v1`.
+`DomainError → HTTP` translators; its lifespan opens the database and
+publishes the unit of work factory (`api/entrypoints/unit_of_work.py`).
+<!-- [eventing-only] -->
+With eventing, the lifespan also opens the task queue, binds eventing to every
+module's handlers (`api/entrypoints/eventing.py`) and runs the task worker
+in-process unless `EVENTING_WORKER=off`.
+<!-- [/eventing-only] -->
+Base path is `/api/v1`.
 
-**Dependency direction within each module** (enforced, exhaustive):
+**Dependency direction within each module** (enforced; that a module holds
+nothing but these layers is `tests/architecture/test_module_layout.py`'s):
 
 ```
 entrypoints  →  service_layer  →  adapters  →  domain  ←  settings
@@ -155,16 +185,22 @@ Read the relevant one before editing a layer.
 - **Errors:** service handlers raise `DomainError` subclasses; `create_app()`
   translates each base class to its HTTP status. Module subclasses inherit
   dispatch.
-- **Events** (`docs/eventing.md`, read it before adding an event or a
-  handler): handlers append to `unit_of_work.collected_events`, and the commit
-  writes them to the outbox in the same transaction. Eventing relays and
-  delivers them at least once. A module's events live in `domain/events/`:
-  `public.py` (handled by another module, a versioned contract) and
-  `_private.py` (its own). Subscribe in `entrypoints/event_handlers.py` with
+- **Events:** handlers append to `unit_of_work.collected_events`, and the
+  commit hands them to the unit of work's publishers
+  (`api.entrypoints.unit_of_work.EVENT_PUBLISHERS`) in the same transaction;
+  with none (a project without eventing) nothing subscribes, and the commit
+  drops them. A module's events live in `domain/events/`: `public.py` (handled by another
+  module, a versioned contract) and `_private.py` (its own). Tests assert on
+  `FakeUnitOfWork.published_events`.
+<!-- [eventing-only] -->
+- **Event handlers** (`docs/eventing.md`, read it before adding an event or a
+  handler): eventing's publisher writes the events to the outbox, and eventing
+  relays and delivers them at least once. Subscribe in `entrypoints/event_handlers.py` with
   `events = EventHandlers(consumer="<module>")` and `@events.handle(Event)`:
   inline `(event, unit_of_work)` for Postgres-only work, or
   `deferred=True, runs=<command handler>` with a pure `event -> command | None`
   for anything else. Every handler must be safe to run twice and late.
+<!-- [/eventing-only] -->
 - **Routers** are thin: parse → build `Command` / query params → call the
   handler with the injected UoW → serialise via `schemas.py`. No business logic,
   no `HTTPException`, no SQLAlchemy.
@@ -193,9 +229,10 @@ just create-migration "add <module>" && just apply-migration
 
 It writes a working module: one aggregate (`name`, `description`), CRUD over
 `/<entities>`, a private `<Entity>Created` event and tests at every layer
-(plus, with `web/`, its feature and list/detail pages). It connects it
-everywhere a module is listed (`register_all_orm_mappings()`, the unit of
-work, `create_app()`, `EVENT_HANDLERS`, root settings, the `import-linter`
+(plus, with eventing, an empty `entrypoints/event_handlers.py`, and with
+`web/`, its feature and list/detail pages). It connects it everywhere a module
+is listed (`register_all_orm_mappings()`, the unit of work, `create_app()`,
+`EVENT_HANDLERS` with eventing, root settings, the `import-linter`
 contracts, `tests/fakes.py`, `tests/factory.py`, and the web navigation, MSW
 defaults, API types and route tree). From there,
 shape the aggregate: fields, invariants as domain methods, events.
@@ -217,8 +254,8 @@ live in `tests/architecture/`.
   in-memory UoW + repositories (service-layer and router tests need no DB).
 - Adapter tests run against in-memory SQLite (`db_session` fixture) — no Docker;
   `session_factory` gives a real `SqlAlchemyUnitOfWork` the same database.
-- Cross-module flows with no module to borrow (eventing's own tests, the
-  integration tests) use test-local stand-ins: `tests/events.py`
+- Cross-module flows with no module to borrow (the envelope's and eventing's
+  tests, the integration tests) use test-local stand-ins: `tests/events.py`
   declares a `billing` module's events.
 - Override dependencies via `app.dependency_overrides[dep_fn] = lambda: fake` —
   never patch internals. For router tests override `get_unit_of_work` and

@@ -8,24 +8,35 @@
 | Module | Purpose | Router | Public façade |
 | --- | --- | --- | --- |
 | `<module>` | A business capability (`just new-module`) | `src/api/<module>/entrypoints/api.py` | `service_layer.{queries,commands}`, `domain.{events.public,commands,errors}` |
-| `eventing` | Outbox, relay, delivery to each consumer, failures and dead letters | `src/api/eventing/entrypoints/api.py` | none: modules use `shared.infrastructure.subscriptions` |
 
 Each module is a `domain → adapters → service_layer → entrypoints` stack.
+
+<!-- [eventing-only] -->
+## Eventing
+
+| Path | Purpose |
+| --- | --- |
+| `src/api/eventing/` | Outbox, relay, delivery to each consumer, failures and dead letters (`/eventing/failures`); no façade, modules use `shared.infrastructure.subscriptions` |
+| `src/api/eventing/service_layer/outbox.py` | `record_in_outbox`: the event publisher the unit of work commits through |
+| `src/api/shared/infrastructure/subscriptions.py` / `tasks.py` | `EventHandlers` / the procrastinate app |
+| `src/api/entrypoints/eventing.py` | `EVENT_HANDLERS`: every module's event handlers |
+| `src/api/entrypoints/runtime.py` / `worker.py` | Eventing bound, the task queue and the in-process worker / the worker on its own |
+| `docs/eventing.md` | Events, handlers, the rules they hold, dead letters, swapping the transport |
+<!-- [/eventing-only] -->
 
 ## Cross-cutting
 
 | Path | Purpose |
 | --- | --- |
 | `src/api/shared/domain/` | Pure-Python kernel: `errors`, `events` (the envelope), `request_context`, `identifiers`, `time`, `patches` |
-| `src/api/shared/infrastructure/` | `database` (registry + mixins), `session`, `unit_of_work`, `subscriptions` (`EventHandlers`), `tasks` (procrastinate app), `repository`, `dependencies`, `auth` |
+| `src/api/shared/infrastructure/` | `database` (registry + mixins), `session`, `unit_of_work` (and the `EventPublisher` seam), `repository`, `dependencies`, `auth` |
 | `src/api/shared/entrypoints/schemas.py` | `BaseSchema`, `PaginationParams`, `PaginationMeta`, `UserIdentity` |
 | `src/api/entrypoints/main.py` | `create_app()` — composition root |
-| `src/api/entrypoints/lifespan.py` / `worker.py` | DB + task queue + in-process worker / the worker on its own |
-| `src/api/entrypoints/eventing.py` | `EVENT_HANDLERS`: every module's event handlers |
-| `docs/eventing.md` | Events, handlers, the rules they hold, dead letters, swapping the transport |
+| `src/api/entrypoints/lifespan.py` | What the API holds open: the database, the unit of work factory |
+| `src/api/entrypoints/unit_of_work.py` | `EVENT_PUBLISHERS` and the unit of work every request and task opens |
 | `src/api/entrypoints/_error_handlers.py` | `DomainError → HTTP` translators |
 | `migrations/env.py` | Alembic env — calls `register_all_orm_mappings()` |
-| `src/api/entrypoints/openapi.py` | Prints the OpenAPI document; `just api-types` turns it into the frontend's types |
+| `src/api/entrypoints/openapi.py` | Prints the frontend's OpenAPI document (no operator routes); `just api-types` turns it into its types |
 
 ## Scaffolding
 
@@ -65,17 +76,26 @@ Each module is a `domain → adapters → service_layer → entrypoints` stack.
 | --- | --- |
 | `just dev-api` | Run the API via `uvicorn --factory api.entrypoints.main:create_app` |
 | `just lint-imports` | Run the import-linter contracts |
-| `just worker` / `just tasks-schema` | The task worker on its own / procrastinate's tables |
 | `just arch-test` | Run `tests/architecture/` |
 | `just test` | Full pytest suite |
 | `just check` | Every gate, as CI (`.github/workflows/ci.yml`) runs it |
 | `just db` / `just apply-migration` | Postgres + migrations |
+
+<!-- [eventing-only] -->
+| Eventing command | What it does |
+| --- | --- |
+| `just worker` / `just tasks-schema` | The task worker on its own / procrastinate's tables |
+<!-- [/eventing-only] -->
 
 ## Architecture tests (`tests/architecture/`)
 
 - `test_lint_imports_runs.py` — the import-linter contracts pass.
 - `test_no_orm_in_domain.py` — no ORM/framework tokens in any `domain/`.
 - `test_uow_wires_modules.py` — the UoW exposes every module's repos.
-- `test_events.py` — `events/{public,_private}` split, public events have a foreign handler, unique names, every module's handlers gathered.
+- `test_events.py` — `events/{public,_private}` split, unique names.
+<!-- [eventing-only] -->
+- `test_event_handlers.py` — every module's handlers gathered, public events have a foreign handler.
+<!-- [/eventing-only] -->
+- `test_module_layout.py` — a module holds only its layers.
 - `test_routers_mounted.py` — every module's known routes are live.
 - `test_module_settings_env_prefix.py` — each module's settings uses its `<MODULE>_` prefix.

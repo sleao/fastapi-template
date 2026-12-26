@@ -1,7 +1,7 @@
 # Architecture
 
 A **modular-monolith** FastAPI application in the **cosmic-python**
-(Ports & Adapters + service layer + transactional outbox) style. One deployable, many
+(Ports & Adapters + service layer + domain events) style. One deployable, many
 independent modules; the boundaries between them are enforced by tooling, not
 convention.
 
@@ -40,7 +40,8 @@ entrypoints  →  service_layer  →  adapters  →  domain  ←  settings
   (writes) or `(params, unit_of_work) -> result` (reads). Orchestration only;
   raises `DomainError`, never `HTTPException`.
 - **entrypoints** — the only place HTTP exists. Thin routers, request/response
-  schemas, FastAPI dependencies, event-handler registration, module settings.
+  schemas, FastAPI dependencies, module settings and, with eventing, the
+  module's event handlers.
 
 ## The public façade
 
@@ -87,9 +88,26 @@ database.
 
 ## Events
 
-Handlers append events to `unit_of_work.collected_events`; the UoW's commit
-writes them to the `eventing_outbox` table **in the same transaction** as the
-change. After the commit, the `eventing` module relays them to a transport
+Handlers append events to `unit_of_work.collected_events`. The UoW's commit
+hands them to its **publishers** (`EventPublisher` in
+`shared/infrastructure/unit_of_work.py`), inside the same transaction and just
+before it commits; a publisher that raises undoes the change. The composition
+root picks the publishers once, in `api/entrypoints/unit_of_work.py`
+(`EVENT_PUBLISHERS`), and every unit of work the app opens, for a request or a
+task, comes from its `unit_of_work_factory`. The UoW itself knows no
+publisher, and a module never calls one: it appends and commits.
+
+A module keeps its events in `domain/events/`: `public.py` for the ones another
+module handles (a versioned contract, the only events the façade lets other
+modules import) and `_private.py` for its own. An event starts private, and is
+named as a fact (`InvoiceSettled`) with a unique `name` and a
+`schema_version`. In tests, `FakeUnitOfWork.published_events` holds what its
+commits published.
+
+<!-- [eventing-only] -->
+Here eventing's publisher (`record_in_outbox`) writes them to the
+`eventing_outbox` table, so an event exists exactly when its change does.
+After the commit, the `eventing` module relays them to a transport
 (procrastinate today, behind the `EventTransport` port) and delivers each to
 every consumer's handler, at least once, recording what each consumer handled
 and what failed. Modules declare handlers in `entrypoints/event_handlers.py`
@@ -99,6 +117,13 @@ with `EventHandlers(consumer=...)` and `@events.handle(Event)`, inline
 
 Routes need nothing to deliver events: committing is enough. The full design,
 the handler rules and how to swap the transport are in `docs/eventing.md`.
+<!-- [/eventing-only] -->
+
+A project made without eventing has no publisher: nothing subscribes to an
+event, so the commit drops them. `copier update --trust --data
+include_eventing=true` adds eventing later, and the events modules already
+record start reaching handlers with no change to the modules (README,
+"Adding eventing later").
 
 ## Errors → HTTP
 
@@ -117,17 +142,20 @@ merged into the body for a stable machine-readable code.
    composition root importing routers/handlers). Only `domain.events.public`
    crosses modules; `domain/events/_private.py` stays its module's own.
 2. **Layers** — `entrypoints > service_layer > adapters > domain > settings`,
-   `exhaustive` (every subpackage must fit a layer).
+   over every package under `api/` (`containers = ["api.*"]`, each layer
+   optional, so it holds before the first module exists). That a module has
+   nothing outside its layers is `tests/architecture/test_module_layout.py`.
 3. **Domain is pure Python** — `domain/` can't import `fastapi`, `sqlalchemy`,
    `pydantic`, `starlette`.
 4. **Service layer is framework-free** — `service_layer/` can't import `fastapi`,
    `starlette` or `procrastinate`.
 5. **Business modules don't know the task queue** — no business module may
-   import `procrastinate` or the shared task app, so swapping the transport
-   touches only `eventing`.
+   import `procrastinate` (or, with eventing, the shared task app), so swapping
+   the transport touches only `eventing`. It holds without eventing too, so a
+   module is listed in it from the start.
 
-`just new-module` adds each module to every contract. With no business module
-yet, contract 1 has only `eventing` and contract 5 nothing to check;
+`just new-module` adds each module to every contract that lists modules. With
+no business module yet, contracts 1, 4 and 5 have little or nothing to check;
 import-linter warns that the façade carve-outs match no import until a module
 uses them.
 

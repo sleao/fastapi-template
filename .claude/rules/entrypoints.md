@@ -15,10 +15,12 @@ Applies to `src/api/<module>/entrypoints/**`.
   `api.shared.entrypoints.schemas` — inject `PaginationParams` via `Depends()`.
 - `dependencies.py` holds module-scoped `Depends` factories (e.g. an ABAC
   resource loader).
+<!-- [eventing-only] -->
 - `event_handlers.py` holds `events = EventHandlers(consumer="<module>")` and
   this module's `@events.handle(Event)` subscriptions, gathered by
   `api/entrypoints/eventing.py`. Inline: `async (event, unit_of_work)`,
   Postgres only. Deferred: `deferred=True, runs=<command handler>` on a pure,
   sync `event -> command | None`. Another module's events only from its
   `domain.events.public`. See `docs/eventing.md`.
+<!-- [/eventing-only] -->
 - `settings.py` is a `BaseSettings` with this module's `<MODULE>_` env prefix.

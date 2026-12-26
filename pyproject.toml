@@ -82,8 +82,8 @@ ignore_imports = [
   # `register_all_orm_mappings()` imports each module's `adapters/orm.py` so
   # the imperative mappings register against the shared metadata.
   "api.shared.infrastructure.database -> api.*.adapters.orm",
-  # The composition root mounts routers, gathers every module's event
-  # handlers, and binds eventing's tasks to them.
+  # The composition root mounts routers and, with eventing, gathers every
+  # module's event handlers and binds eventing's tasks to them.
   "api.entrypoints.main -> api.*.entrypoints.api",
   # [eventing-only]
   "api.entrypoints.eventing -> api.*.entrypoints.event_handlers",

@@ -18,7 +18,7 @@ Applies to `src/api/<module>/domain/**`.
 - Events subclass `Event` (`api.shared.domain.events`), set `name` and
   `schema_version` as `ClassVar`s, and live in `domain/events/_private.py`
   until another module handles them, then in `domain/events/public.py`
-  (`docs/eventing.md`). Commands are frozen dataclasses in `domain/commands.py`.
+  (`docs/architecture.md`, Events). Commands are frozen dataclasses in `domain/commands.py`.
 
 If you need framework-y behaviour, you're in the wrong layer — move it to
 `adapters/`, `service_layer/`, or `entrypoints/`.

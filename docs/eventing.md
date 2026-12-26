@@ -4,10 +4,15 @@ Events between modules, and work that runs after a commit. The design follows
 the eventing of a production modular monolith this one came out of. It
 drops the cloud-specific parts and puts the transport behind a port.
 
+It is optional: a project made with `include_eventing=false` has none of this,
+and its commits drop their events; `copier update --trust --data
+include_eventing=true` brings it in (README, "Adding eventing later").
+
 ```
 service handler ──append──▶ unit_of_work.collected_events
         │
-UoW._commit ──INSERT eventing_outbox── same transaction as the change
+UoW._commit ──EVENT_PUBLISHERS── record_in_outbox: INSERT eventing_outbox,
+        │                        same transaction as the change
         │
 relay (procrastinate periodic task, every 2 s)
         │   claims rows FOR UPDATE SKIP LOCKED, one delivery per consumer,
@@ -36,7 +41,7 @@ once, and each handler is written to be safe under that.
     and the façade lets other modules import only this file.
   - `_private.py`: events only the module itself may handle. They change freely.
 - An event starts private. It moves to `public.py` in the change that adds its
-  first handler in another module. `tests/architecture/test_events.py` fails on
+  first handler in another module. `tests/architecture/test_event_handlers.py` fails on
   a public event that no other module handles. `Subscription` refuses a handler
   for another module's private event as soon as it is declared.
 - Name it as a fact (`InvoiceSettled`), never as an instruction to one
@@ -153,6 +158,10 @@ way in. To move to Pub/Sub, for instance:
 2. Add an entrypoint, such as a push route, that decodes the message, builds
    `Attempt` from the transport's delivery count, and calls `deliver_event`.
 3. Bind it in `api.entrypoints.runtime` and run the relay from a scheduler.
+
+The unit of work's side is a seam too: the commit hands its events to
+`EVENT_PUBLISHERS` (`api.entrypoints.unit_of_work`), and `record_in_outbox` is
+the only one. Another publisher goes beside it there, in the same transaction.
 
 No module changes: modules only append events and declare `@events.handle`.
 Contract 5 in `pyproject.toml` keeps procrastinate out of the business modules.

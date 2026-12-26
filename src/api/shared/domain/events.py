@@ -1,8 +1,9 @@
 """The event envelope every module's events extend.
 
-A handler appends events to ``unit_of_work.collected_events``; the commit writes
-them to the eventing outbox in the same transaction, and eventing delivers each
-to its subscribers after the commit (see ``docs/eventing.md``).
+A handler appends events to ``unit_of_work.collected_events``; the commit hands
+them to the unit of work's publishers in the same transaction
+(``api.entrypoints.unit_of_work``). With eventing, its publisher writes them to
+the outbox and eventing delivers each to its subscribers after the commit.
 
 Each module keeps its events in ``domain/events/``: ``public.py`` for the ones
 another module handles (a versioned contract), ``_private.py`` for the ones

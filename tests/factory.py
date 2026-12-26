@@ -21,8 +21,14 @@ from tests.events import Colour, ThingHappened
 
 
 # [new-module:factories]
+# [eventing-only]
+def create_delivery(
+    event: Event | None = None, *, consumer: str = "tests", redelivery: bool = False
+) -> EventDelivery:
+    return EventDelivery(consumer, to_message(event or create_thing_happened()), redelivery)
 
 
+# [/eventing-only]
 def create_user_identity(*, email: str = "user@example.com") -> UserIdentity:
     return UserIdentity(id=uuid4(), email=email)
 
@@ -38,15 +44,3 @@ def create_thing_happened(**overrides: object) -> ThingHappened:
     }
     fields.update(overrides)
     return ThingHappened(**fields)  # type: ignore[arg-type]
-
-
-# [eventing-only]
-
-
-def create_delivery(
-    event: Event | None = None, *, consumer: str = "tests", redelivery: bool = False
-) -> EventDelivery:
-    return EventDelivery(consumer, to_message(event or create_thing_happened()), redelivery)
-
-
-# [/eventing-only]

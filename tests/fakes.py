@@ -141,8 +141,6 @@ class FakeTransport(EventTransport):
 
 
 # [/eventing-only]
-
-
 class FakeUnitOfWork(AbstractUnitOfWork):
     """Depth-counted no-op UoW holding in-memory repos.
 

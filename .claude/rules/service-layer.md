@@ -11,9 +11,9 @@ Applies to `src/api/<module>/service_layer/**`.
   the outermost block commits.
 - Handlers raise `DomainError` subclasses from the module's `domain/errors.py`.
   Translation to HTTP happens in `api/entrypoints/_error_handlers.py`.
-- Append emitted events to `unit_of_work.collected_events`; the commit writes
-  them to the eventing outbox in the same transaction, and eventing
-  delivers them post-commit.
+- Append emitted events to `unit_of_work.collected_events`; the commit hands
+  them to the app's event publishers in the same transaction
+  (`api.entrypoints.unit_of_work`). Never publish or deliver one yourself.
 - Cross-module calls go through the **public façade only**:
   `api.<other>.service_layer.{queries,commands}`,
   `api.<other>.domain.{events.public,commands,errors}`. Never `api.<other>.adapters.*`

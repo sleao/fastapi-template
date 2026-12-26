@@ -24,8 +24,6 @@ def get_eventing_settings() -> EventingSettings:  # pragma: no cover
 
 
 # [/eventing-only]
-
-
 @lru_cache
 def get_root_config() -> Config:  # pragma: no cover
     return Config()
