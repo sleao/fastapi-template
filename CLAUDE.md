@@ -218,7 +218,7 @@ live in `tests/architecture/`.
 - Adapter tests run against in-memory SQLite (`db_session` fixture) — no Docker;
   `session_factory` gives a real `SqlAlchemyUnitOfWork` the same database.
 - Cross-module flows with no module to borrow (eventing's own tests, the
-  integration tests) use test-local stand-ins: `tests/eventing/events.py`
+  integration tests) use test-local stand-ins: `tests/events.py`
   declares a `billing` module's events.
 - Override dependencies via `app.dependency_overrides[dep_fn] = lambda: fake` —
   never patch internals. For router tests override `get_unit_of_work` and

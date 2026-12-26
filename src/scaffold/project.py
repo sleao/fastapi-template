@@ -1,6 +1,6 @@
 """Turns a fresh copy of the template into a project.
 
-``python -m scaffold.project --name ... --slug ... --description ... [--no-web]``
+``python -m scaffold.project --name ... --slug ... --description ... [--no-web] [--no-eventing]``
 
 Copier runs it (``copier.yml``) right after it copies the template, on every
 ``copier copy`` and on the fresh copies ``copier update`` makes to compute its
@@ -11,10 +11,14 @@ diff, so a project and its updates go through the same steps:
    edit that moves one fails ``tests/scaffold/test_project.py``.
 2. **Blocks**: lines between ``[template-only]`` markers go (they describe the
    template itself); lines between ``[web-only]`` markers stay or go with
-   ``web/``. A marker is a line of its own, as a ``#``, ``//`` or ``<!-- -->``
-   comment. The marker lines always go.
+   ``web/``, and lines between ``[eventing-only]`` markers with eventing. A
+   marker is a line of its own, as a ``#``, ``//`` or ``<!-- -->`` comment. The
+   marker lines always go.
 3. **No web/** (``--no-web``): web/ and everything only it uses are deleted.
-4. **This file** and its test are deleted: a project never runs it again
+4. **No eventing** (``--no-eventing``): the eventing module, the task queue,
+   the worker and their tests and docs are deleted, and procrastinate leaves
+   ``uv.lock`` with every package only it needed.
+5. **This file** and its test are deleted: a project never runs it again
    (``copier update`` runs the new template's copy).
 
 Everything is planned and checked before a file is written. The template repo
@@ -40,7 +44,9 @@ TEMPLATE_DESCRIPTION = "A modular-monolith FastAPI app in the cosmic-python layo
 TEMPLATE_DATABASE = "app"
 
 SLUG = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
-MARKER = re.compile(r"^\s*(?:#|//|<!--)\s*\[(/?)(template-only|web-only)\]\s*(?:-->)?\s*$")
+MARKER = re.compile(
+    r"^\s*(?:#|//|<!--)\s*\[(/?)(template-only|web-only|eventing-only)\]\s*(?:-->)?\s*$"
+)
 
 # Paths only web/ uses, deleted with it.
 WEB_PATHS = (
@@ -50,6 +56,23 @@ WEB_PATHS = (
     ".claude/rules/web-features.md",
     "src/scaffold/templates/web",
 )
+# Paths only eventing uses, deleted with it. What is left of it in shared files
+# sits between [eventing-only] markers.
+EVENTING_PATHS = (
+    "src/api/eventing",
+    "src/api/entrypoints/eventing.py",
+    "src/api/entrypoints/runtime.py",
+    "src/api/entrypoints/worker.py",
+    "src/api/shared/infrastructure/subscriptions.py",
+    "src/api/shared/infrastructure/tasks.py",
+    "tests/eventing",
+    "tests/integration/test_event_delivery.py",
+    "tests/architecture/test_event_handlers.py",
+    "docs/eventing.md",
+    "src/scaffold/templates/eventing",
+)
+# The dependency only eventing has; uv.lock loses it and what only it pulls in.
+EVENTING_DEPENDENCY = "procrastinate"
 # The template's own machinery, deleted from every project.
 TEMPLATE_PATHS = ("src/scaffold/project.py", "tests/scaffold/test_project.py")
 # Never scanned for markers: dependencies, caches, generated output.
@@ -68,6 +91,7 @@ class Project:
     slug: str
     description: str
     with_web: bool = True
+    with_eventing: bool = True
 
     def __post_init__(self) -> None:
         if not SLUG.match(self.slug):
@@ -176,6 +200,45 @@ NO_WEB_REPLACEMENTS = [
 ]
 
 
+LOCK_SEPARATOR = "\n[[package]]\n"
+LOCK_NAME = re.compile(r'^name = "([^"]+)"$', re.MULTILINE)
+LOCK_REFERENCE = re.compile(r'^\s*\{ name = "([^"]+)"', re.MULTILINE)
+
+
+def prune_lock(text: str, *, root: str, dependency: str) -> str:
+    """``uv.lock`` without ``root``'s ``dependency``, nor what only it needed.
+
+    What ``uv lock`` writes once the dependency leaves ``pyproject.toml``, done
+    on the text: Copier's Python has no TOML parser before 3.11, and ``uv lock``
+    may need the network.
+    """
+    header, *blocks = text.split(LOCK_SEPARATOR)
+    by_name: dict[str, str] = {}
+    for block in blocks:
+        name = LOCK_NAME.match(block)
+        if name is None:
+            raise InitProjectError(f"uv.lock: a [[package]] starts without a name: {block[:40]!r}")
+        by_name[name.group(1)] = block
+    if root not in by_name:
+        raise InitProjectError(f"uv.lock: no package {root!r}")
+    reference = re.compile(rf'^\s*\{{ name = "{re.escape(dependency)}"[ ,].*\n', re.MULTILINE)
+    by_name[root], removed = reference.subn("", by_name[root])
+    if removed != 2:  # once as a dependency, once in the metadata's requires-dist
+        raise InitProjectError(
+            f"uv.lock: expected {dependency!r} twice in {root!r}, found it {removed} times"
+        )
+
+    reachable: set[str] = set()
+    pending = [root]
+    while pending:
+        name = pending.pop()
+        if name not in reachable:
+            reachable.add(name)
+            pending += LOCK_REFERENCE.findall(by_name[name])
+    kept = [block for name, block in by_name.items() if name in reachable]
+    return LOCK_SEPARATOR.join([header, *kept])
+
+
 def strip_blocks(text: str, *, keep: frozenset[str], path: str) -> str:
     """Drops the marker lines, and the lines of every block not in ``keep``."""
     kept_lines: list[str] = []
@@ -220,7 +283,10 @@ def plan(root: Path, project: Project) -> tuple[dict[Path, str], list[Path]]:
     deleted = [root / path for path in TEMPLATE_PATHS]
     if not project.with_web:
         deleted += [root / path for path in WEB_PATHS]
-    keep = frozenset({"web-only"} if project.with_web else set())
+    if not project.with_eventing:
+        deleted += [root / path for path in EVENTING_PATHS]
+    kept_blocks = {"web-only": project.with_web, "eventing-only": project.with_eventing}
+    keep = frozenset(block for block, kept in kept_blocks.items() if kept)
 
     contents: dict[Path, str] = {}
     for path in _text_files(root):
@@ -229,6 +295,14 @@ def plan(root: Path, project: Project) -> tuple[dict[Path, str], list[Path]]:
         text = _read_text(path)
         if text is not None and has_markers(text):
             contents[path] = strip_blocks(text, keep=keep, path=str(path.relative_to(root)))
+
+    if not project.with_eventing:
+        lock = root / "uv.lock"
+        contents[lock] = prune_lock(
+            contents.get(lock) or lock.read_text(encoding="utf-8"),
+            root=TEMPLATE_SLUG,
+            dependency=EVENTING_DEPENDENCY,
+        )
 
     replacements = identity_replacements(project)
     if not project.with_web:
@@ -267,10 +341,17 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--slug", required=True, help="kebab-case: my-app")
     parser.add_argument("--description", required=True, help="one line")
     parser.add_argument("--web", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--eventing", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
     parsed = parser.parse_args(arguments)
     try:
-        project = Project(parsed.name, parsed.slug, parsed.description, with_web=parsed.web)
+        project = Project(
+            parsed.name,
+            parsed.slug,
+            parsed.description,
+            with_web=parsed.web,
+            with_eventing=parsed.eventing,
+        )
         changed = init_project(parsed.root, project)
     except InitProjectError as error:
         print(f"init-project: {error}", file=sys.stderr)

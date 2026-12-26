@@ -9,16 +9,21 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+# [eventing-only]
 from api.eventing.settings import EventingSettings
+
+# [/eventing-only]
 from api.shared.settings import Config
 
 
+# [new-module:settings]
+# [eventing-only]
 @lru_cache
 def get_eventing_settings() -> EventingSettings:  # pragma: no cover
     return EventingSettings()
 
 
-# [new-module:settings]
+# [/eventing-only]
 
 
 @lru_cache

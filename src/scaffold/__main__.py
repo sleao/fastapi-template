@@ -2,8 +2,9 @@
 
 Writes a working module (one aggregate with a name and a description, CRUD
 over HTTP, tests at every layer) under src/api/<module> and tests/<module>,
-plus its frontend feature and pages when web/ exists, and connects both to the
-app (edits.py). ``just new-module`` runs this, then formats, regenerates the
+plus its event handlers when eventing exists (src/api/eventing) and its
+frontend feature and pages when web/ exists, and connects them to the app
+(edits.py). ``just new-module`` runs this, then formats, regenerates the
 API types and the route tree. Nothing is written if a check fails.
 """
 
@@ -14,7 +15,7 @@ import re
 import sys
 from pathlib import Path
 
-from scaffold.edits import BACKEND_EDITS, WEB_EDITS
+from scaffold.edits import BACKEND_EDITS, EVENTING_EDITS, WEB_EDITS
 from scaffold.names import InvalidNameError, ModuleNames
 from scaffold.render import RenderedFile, render_tree
 from scaffold.wiring import MissingMarkerError, plan_edits
@@ -64,11 +65,15 @@ def check_conflicts(root: Path, names: ModuleNames, *, with_web: bool) -> None:
 def new_module(root: Path, names: ModuleNames) -> list[Path]:
     """Writes the module and its wiring; returns every path written."""
     with_web = (root / "web/package.json").exists()
+    with_eventing = (root / "src/api/eventing").is_dir()
     check_conflicts(root, names, with_web=with_web)
 
     tokens = names.tokens()
     created: list[RenderedFile] = render_tree("backend", tokens)
     edits = list(BACKEND_EDITS)
+    if with_eventing:
+        created += render_tree("eventing", tokens)
+        edits += EVENTING_EDITS
     if with_web:
         created += render_tree("web", tokens)
         edits += WEB_EDITS

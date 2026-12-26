@@ -36,7 +36,7 @@ BACKEND_EDITS: list[Edit] = [
         "uow-repositories",
         "self.[[module]]_[[entities]] = SqlAlchemy[[Entity]]Repository(self._session)",
     ),
-    # The composition root mounts the router and gathers the event handlers.
+    # The composition root mounts the router.
     TopImport(
         "src/api/entrypoints/main.py",
         "from api.[[module]].entrypoints.api import router as [[module]]_router",
@@ -46,11 +46,6 @@ BACKEND_EDITS: list[Edit] = [
         "routers",
         "app.include_router([[module]]_router)",
     ),
-    TopImport(
-        "src/api/entrypoints/eventing.py",
-        "from api.[[module]].entrypoints.event_handlers import events as [[module]]_events",
-    ),
-    MarkerInsertion("src/api/entrypoints/eventing.py", "event-handlers", "[[module]]_events,"),
     TopImport(
         "src/api/entrypoints/settings.py",
         "from api.[[module]].settings import [[Module]]Settings",
@@ -71,7 +66,6 @@ BACKEND_EDITS: list[Edit] = [
     ),
     # The import-linter contracts list every module.
     MarkerInsertion("pyproject.toml", "independence", '"api.[[module]]",'),
-    MarkerInsertion("pyproject.toml", "layers", '"api.[[module]]",'),
     MarkerInsertion("pyproject.toml", "pure-domain", '"api.[[module]].domain",'),
     MarkerInsertion(
         "pyproject.toml", "framework-free-service-layer", '"api.[[module]].service_layer",'
@@ -119,6 +113,17 @@ BACKEND_EDITS: list[Edit] = [
         "\n"
         "\n",
     ),
+]
+
+EVENTING_EDITS: list[Edit] = [
+    # The module's event handlers, gathered for eventing: none without it.
+    # [eventing-only]
+    TopImport(
+        "src/api/entrypoints/eventing.py",
+        "from api.[[module]].entrypoints.event_handlers import events as [[module]]_events",
+    ),
+    MarkerInsertion("src/api/entrypoints/eventing.py", "event-handlers", "[[module]]_events,"),
+    # [/eventing-only]
 ]
 
 WEB_EDITS: list[Edit] = [

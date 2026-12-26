@@ -1,4 +1,4 @@
-"""Events declared for eventing's own tests, outside any module."""
+"""Events declared for tests, outside any module: the envelope's, eventing's, the integration flows'."""
 
 from __future__ import annotations
 

@@ -18,10 +18,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from api.shared.infrastructure.session import DatabaseConfig
-from api.shared.infrastructure.unit_of_work import (
-    AbstractUnitOfWork,
-    SqlAlchemyUnitOfWork,
-)
+from api.shared.infrastructure.unit_of_work import AbstractUnitOfWork
 from api.shared.settings import Config
 
 
@@ -57,7 +54,8 @@ def get_pg_sessionmaker(request: Request) -> "async_sessionmaker[AsyncSession]":
 
 
 def get_unit_of_work(request: Request) -> AbstractUnitOfWork:  # pragma: no cover
-    return SqlAlchemyUnitOfWork(get_pg_sessionmaker(request))
+    """A fresh unit of work from the factory the lifespan published."""
+    return request.app.state.unit_of_work_factory()
 
 
 HttpxSessionDep: TypeAlias = Annotated[AsyncClient, Depends(get_httpx_session)]

@@ -48,6 +48,14 @@ include_web:
   help: Include the React frontend (web/)?
   default: true
 
+include_eventing:
+  type: bool
+  help: >-
+    Include eventing (the outbox, delivery of events to other modules' handlers,
+    the procrastinate task queue and its worker)? Addable later with
+    `copier update --trust --data include_eventing=true`
+  default: true
+
 first_module:
   type: str
   help: The first business module, in snake_case (e.g. bookings); empty for none
@@ -84,6 +92,7 @@ _tasks:
       - --description
       - "{{ project_description }}"
       - "{{ '--web' if include_web else '--no-web' }}"
+      - "{{ '--eventing' if include_eventing else '--no-eventing' }}"
     working_directory: src
   # Only when the project is created: from then on the module is the project's code.
   - command: just install-web
@@ -97,7 +106,7 @@ _message_after_copy: |
     cd {{ _copier_conf.dst_path }}
     git init && git add -A && git commit -m "Start from fastapi-template"
     cp .env.tpl .env && just db
-    just create-migration "initial schema" && just apply-migration && just tasks-schema
+    just create-migration "initial schema" && just apply-migration{% if include_eventing %} && just tasks-schema{% endif %}
     just dev-api{% if include_web %}        # then, in another terminal: just install-web && just dev-web{% endif %}
 
   `just check` runs every gate; `copier update --trust` brings in template changes.

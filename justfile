@@ -15,9 +15,11 @@ default:
 dev-api:
     uv run uvicorn --app-dir src --reload --reload-dir src --host 0.0.0.0 --port 8000 --factory api.entrypoints.main:create_app
 
+# [eventing-only]
 [doc('Run the task worker on its own (set EVENTING_WORKER=off on the API).')]
 worker:
     PYTHONPATH=src uv run python -m api.entrypoints.worker
+# [/eventing-only]
 
 # [web-only]
 [doc('Start the frontend dev server on port 5173 (proxies /api to the API on 8000).')]
@@ -31,7 +33,7 @@ install-web:
 # [/web-only]
 
 # ── scaffolding ──
-[doc('Add a business module, with its web pages when web/ exists: just new-module bookings reservation [--plural reservations].')]
+[doc('Add a business module, with its event handlers and web pages when eventing and web/ exist: just new-module bookings reservation [--plural reservations].')]
 new-module module entity *flags:
     PYTHONPATH=src uv run python -m scaffold new-module {{module}} {{entity}} {{flags}}
     uv run ruff check --fix --quiet src tests
@@ -55,21 +57,37 @@ scaffold-check:
     just check
 
 # [template-only]
-[doc('Create projects from this template with Copier, with and without web/, and run every gate in each.')]
+[doc('Create projects from this template with Copier (with and without web/ and eventing, and one that adds eventing later) and run every gate in each.')]
 template-check:
     #!/usr/bin/env bash
     set -euo pipefail
     workspace=$(mktemp -d)
     trap 'rm -rf "$workspace"' EXIT
-    # Copier copies what is committed (plus uncommitted edits to tracked files).
-    copy() { uvx --from 'copier>=9.4,<10' copier copy --trust --defaults --vcs-ref=HEAD --quiet "$PWD" "$@"; }
-    echo "── with web/, starting with a module ──"
-    copy "$workspace/with-web" --data first_module=library --data first_entity=book
-    (cd "$workspace/with-web" && just check && just new-module lending loan && just check)
-    echo "── without web/, starting empty ──"
-    copy "$workspace/without-web" --data include_web=false
-    (cd "$workspace/without-web" && just check && just new-module lending loan && just check)
-    echo "template-check: both projects pass every gate"
+    # Copier copies what is committed (plus uncommitted edits to tracked files),
+    # and `copier update` re-renders the committed version: commit first.
+    copier() { uvx --from 'copier>=9.4,<10' copier "$@"; }
+    copy() { copier copy --trust --defaults --vcs-ref=HEAD --quiet "$PWD" "$@"; }
+    # Every gate, and uv.lock still in step with pyproject.toml.
+    gates() { uv lock --check --offline --quiet && just check; }
+    echo "── with web/ and eventing, starting with a module ──"
+    copy "$workspace/full" --data first_module=library --data first_entity=book
+    (cd "$workspace/full" && gates && just new-module lending loan && gates)
+    echo "── without web/ or eventing, starting empty ──"
+    copy "$workspace/minimal" --data include_web=false --data include_eventing=false
+    (cd "$workspace/minimal" && gates && just new-module lending loan && gates)
+    echo "── with web/, without eventing, then adding it with copier update ──"
+    copy "$workspace/later" --data include_eventing=false
+    cd "$workspace/later"
+    (cd web && pnpm install --frozen-lockfile --prefer-offline --silent)
+    gates && just new-module lending loan && gates
+    git init --quiet && git add -A && git -c user.name=template-check -c user.email=template-check@localhost commit --quiet -m "Start without eventing"
+    copier update --trust --defaults --vcs-ref=HEAD --quiet --data include_eventing=true
+    if grep -rlE '^(<<<<<<<|>>>>>>>)' --exclude-dir=node_modules --exclude-dir=.venv . ; then
+        echo "template-check: copier update left conflicts" >&2
+        exit 1
+    fi
+    gates && just new-module shipping parcel && gates
+    echo "template-check: every project passes every gate"
 
 # [/template-only]
 
@@ -95,9 +113,11 @@ create-migration message:
 apply-migration:
     uv run alembic upgrade head
 
+# [eventing-only]
 [doc('Create the procrastinate task-queue schema (once per database).')]
 tasks-schema:
     PYTHONPATH=src uv run procrastinate --app=api.shared.infrastructure.tasks.task_app schema --apply
+# [/eventing-only]
 
 [doc('Roll back the last migration.')]
 rollback-migration:

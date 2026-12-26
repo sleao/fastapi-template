@@ -6,7 +6,7 @@ import pytest
 
 from api.eventing.service_layer.subscriptions import SubscriptionCatalog
 from api.shared.infrastructure.subscriptions import EventHandlers, PrivateEventError
-from tests.eventing.events import InvoiceDrafted, ThingHappened
+from tests.events import InvoiceDrafted, ThingHappened
 
 
 async def _inline(event, unit_of_work) -> None: ...

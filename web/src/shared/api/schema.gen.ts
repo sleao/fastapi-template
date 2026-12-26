@@ -4,57 +4,6 @@
  */
 
 export interface paths {
-    "/eventing/failures": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Failures */
-        get: operations["list_failures_eventing_failures_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/eventing/failures/{failure_id}/discard": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Discard Failure */
-        post: operations["discard_failure_eventing_failures__failure_id__discard_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/eventing/failures/{failure_id}/redeliver": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Redeliver Failure */
-        post: operations["redeliver_failure_eventing_failures__failure_id__redeliver_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/healthcheck": {
         parameters: {
             query?: never;
@@ -76,63 +25,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** DiscardFailureRequest */
-        DiscardFailureRequest: {
-            /** Reason */
-            reason: string;
-        };
-        /** EventFailureListResponse */
-        EventFailureListResponse: {
-            /** Items */
-            items: components["schemas"]["EventFailureResponse"][];
-            meta: components["schemas"]["PaginationMeta"];
-        };
-        /** EventFailureResponse */
-        EventFailureResponse: {
-            /** Attempts */
-            attempts: number;
-            /** Consumer */
-            consumer: string;
-            /**
-             * Createdat
-             * Format: date-time
-             */
-            createdAt: string;
-            /** Discardreason */
-            discardReason: string | null;
-            /** Errortype */
-            errorType: string;
-            /**
-             * Eventid
-             * Format: uuid
-             */
-            eventId: string;
-            /** Eventname */
-            eventName: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Lasterror */
-            lastError: string;
-            status: components["schemas"]["FailureStatus"];
-            /**
-             * Updatedat
-             * Format: date-time
-             */
-            updatedAt: string;
-        };
-        /**
-         * FailureStatus
-         * @enum {string}
-         */
-        FailureStatus: "retrying" | "dead" | "recovered" | "redelivering" | "discarded";
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
-        };
         /** PaginationMeta */
         PaginationMeta: {
             /** Hasnextpage */
@@ -146,19 +38,6 @@ export interface components {
             /** Total */
             total: number;
         };
-        /** ValidationError */
-        ValidationError: {
-            /** Context */
-            ctx?: Record<string, never>;
-            /** Input */
-            input?: unknown;
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-        };
     };
     responses: never;
     parameters: never;
@@ -168,105 +47,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    list_failures_eventing_failures_get: {
-        parameters: {
-            query?: {
-                status?: components["schemas"]["FailureStatus"] | null;
-                page?: number;
-                perPage?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventFailureListResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    discard_failure_eventing_failures__failure_id__discard_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                failure_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DiscardFailureRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventFailureResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    redeliver_failure_eventing_failures__failure_id__redeliver_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                failure_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventFailureResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     healthcheck_healthcheck_get: {
         parameters: {
             query?: never;

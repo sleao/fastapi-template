@@ -13,7 +13,7 @@ from api.eventing.service_layer.delivery import NewerSchemaVersionError, deliver
 from api.eventing.service_layer.subscriptions import SubscriptionCatalog
 from api.shared.domain.errors import PermanentError
 from api.shared.infrastructure.subscriptions import EventHandlers
-from tests.eventing.events import FollowUpRecorded, ThingHappened
+from tests.events import FollowUpRecorded, ThingHappened
 from tests.factory import create_delivery, create_thing_happened
 from tests.fakes import FakeUnitOfWork
 

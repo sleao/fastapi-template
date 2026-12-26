@@ -10,7 +10,7 @@ import pytest
 
 from api.shared.domain.events import Event, is_public
 from api.shared.domain.request_context import recording_context
-from tests.eventing.events import BILLING_PUBLIC_EVENTS, InvoiceDrafted, InvoiceSettled
+from tests.events import BILLING_PUBLIC_EVENTS, InvoiceDrafted, InvoiceSettled
 from tests.factory import create_thing_happened
 
 

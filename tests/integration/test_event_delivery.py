@@ -23,7 +23,7 @@ from api.eventing.service_layer.subscriptions import SubscriptionCatalog
 from api.shared.infrastructure.subscriptions import EventHandlers
 from api.shared.infrastructure.tasks import task_app
 from api.shared.infrastructure.unit_of_work import AbstractUnitOfWork
-from tests.eventing.events import InvoiceSettled
+from tests.events import InvoiceSettled
 from tests.fakes import FakeUnitOfWork
 
 

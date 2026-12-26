@@ -14,7 +14,9 @@ dependencies = [
   "httpx>=0.28.1",
   "uvicorn>=0.40.0",
   "uvloop>=0.22.0",
+  # [eventing-only]
   "procrastinate>=3.12.0",
+  # [/eventing-only]
 ]
 
 [dependency-groups]
@@ -59,8 +61,10 @@ include_external_packages = true
 name = "Modules are independent except for the public façade"
 type = "independence"
 modules = [
-  "api.eventing",
   # [new-module:independence]
+  # [eventing-only]
+  "api.eventing",
+  # [/eventing-only]
 ]
 ignore_imports = [
   # ── Public façade: the only sanctioned cross-module surface ──
@@ -81,37 +85,41 @@ ignore_imports = [
   # The composition root mounts routers, gathers every module's event
   # handlers, and binds eventing's tasks to them.
   "api.entrypoints.main -> api.*.entrypoints.api",
+  # [eventing-only]
   "api.entrypoints.eventing -> api.*.entrypoints.event_handlers",
+  # [/eventing-only]
   # Root settings aggregation imports each module's settings.
   "api.entrypoints.settings -> api.*.settings",
 ]
 unmatched_ignore_imports_alerting = "warn"
 
-# Contract 2: cosmic-python layers within each module.
+# Contract 2: cosmic-python layers within each package under api/. A wildcard,
+# so it holds with no module yet; every layer is optional because `shared` and
+# `entrypoints` have only some. That a module has nothing *but* these layers is
+# tests/architecture/test_module_layout.py's job (import-linter's `exhaustive`
+# needs a list of containers).
 [[tool.importlinter.contracts]]
 name = "Cosmic Python layers within each module"
 type = "layers"
 layers = [
-  "entrypoints",
-  "service_layer",
-  "adapters",
-  "domain",
-  "settings",
+  "(entrypoints)",
+  "(service_layer)",
+  "(adapters)",
+  "(domain)",
+  "(settings)",
 ]
-containers = [
-  "api.eventing",
-  # [new-module:layers]
-]
-exhaustive = true
+containers = ["api.*"]
 
 # Contract 3: the domain layer is pure Python.
 [[tool.importlinter.contracts]]
 name = "Domain is pure Python"
 type = "forbidden"
 source_modules = [
-  "api.eventing.domain",
   "api.shared.domain",
   # [new-module:pure-domain]
+  # [eventing-only]
+  "api.eventing.domain",
+  # [/eventing-only]
 ]
 forbidden_modules = ["fastapi", "sqlalchemy", "pydantic", "starlette", "procrastinate"]
 
@@ -120,17 +128,25 @@ forbidden_modules = ["fastapi", "sqlalchemy", "pydantic", "starlette", "procrast
 name = "Service layer is framework-free"
 type = "forbidden"
 source_modules = [
-  "api.eventing.service_layer",
   # [new-module:framework-free-service-layer]
+  # [eventing-only]
+  "api.eventing.service_layer",
+  # [/eventing-only]
 ]
 forbidden_modules = ["fastapi", "starlette", "procrastinate"]
 
 # Contract 5: only eventing and the shared task app know the task queue, so a
-# module's code never depends on which transport carries its events.
+# module's code never depends on which transport carries its events. It holds
+# in a project without eventing too, where nothing imports procrastinate.
 [[tool.importlinter.contracts]]
 name = "Business modules don't know the task queue"
 type = "forbidden"
 source_modules = [
   # [new-module:no-task-queue]
 ]
-forbidden_modules = ["procrastinate", "api.shared.infrastructure.tasks"]
+forbidden_modules = [
+  "procrastinate",
+  # [eventing-only]
+  "api.shared.infrastructure.tasks",
+  # [/eventing-only]
+]

@@ -8,7 +8,7 @@ import pytest
 
 from api.eventing.adapters.serialization import UndecodableEventError, to_event, to_message
 from api.eventing.domain.models import OutboxMessage
-from tests.eventing.events import ThingHappened
+from tests.events import ThingHappened
 from tests.factory import create_thing_happened
 
 

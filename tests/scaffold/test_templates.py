@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from scaffold.edits import BACKEND_EDITS, WEB_EDITS
+from scaffold.edits import BACKEND_EDITS, EVENTING_EDITS, WEB_EDITS
 from scaffold.names import ModuleNames
 from scaffold.render import TEMPLATES_ROOT, TOKEN, UnknownTokenError, render_tree, substitute
 from scaffold.wiring import MarkerInsertion, marker_comment
@@ -31,7 +31,11 @@ def test_an_unknown_token_is_an_error() -> None:
 
 @pytest.mark.parametrize(
     "edit",
-    [edit for edit in BACKEND_EDITS + WEB_EDITS if isinstance(edit, MarkerInsertion)],
+    [
+        edit
+        for edit in BACKEND_EDITS + EVENTING_EDITS + WEB_EDITS
+        if isinstance(edit, MarkerInsertion)
+    ],
     ids=lambda edit: f"{edit.path}:{edit.slot}",
 )
 def test_every_marker_the_generator_needs_is_in_place(edit: MarkerInsertion) -> None:

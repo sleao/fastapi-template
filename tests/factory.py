@@ -10,11 +10,14 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
 
+# [eventing-only]
 from api.eventing.adapters.serialization import to_message
 from api.eventing.domain.models import EventDelivery
 from api.shared.domain.events import Event
+
+# [/eventing-only]
 from api.shared.entrypoints.schemas import UserIdentity
-from tests.eventing.events import Colour, ThingHappened
+from tests.events import Colour, ThingHappened
 
 
 # [new-module:factories]
@@ -37,7 +40,13 @@ def create_thing_happened(**overrides: object) -> ThingHappened:
     return ThingHappened(**fields)  # type: ignore[arg-type]
 
 
+# [eventing-only]
+
+
 def create_delivery(
     event: Event | None = None, *, consumer: str = "tests", redelivery: bool = False
 ) -> EventDelivery:
     return EventDelivery(consumer, to_message(event or create_thing_happened()), redelivery)
+
+
+# [/eventing-only]

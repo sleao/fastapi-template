@@ -6,12 +6,11 @@
    before any DB session opens.
 2. mount each module's router,
 3. register the ``DomainError`` → HTTP translators and the request context,
-4. the lifespan opens the database and the task queue, binds eventing to every
-   module's handlers (``api.entrypoints.eventing``) and, by default, runs the
-   task worker in this process.
+4. the lifespan (``api.entrypoints.lifespan``) opens the database and publishes
+   the unit of work factory (``api.entrypoints.unit_of_work``).
 
-``just new-module`` adds a module's ``include_router`` line here and its
-``events`` to ``api.entrypoints.eventing``; the architecture tests assert both.
+``just new-module`` adds a module's ``include_router`` line here; the
+architecture tests assert it.
 """
 
 from __future__ import annotations
@@ -22,7 +21,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from api.entrypoints._error_handlers import register_domain_error_handlers
 from api.entrypoints._request_context import register_request_context
 from api.entrypoints.lifespan import lifespan
+
+# [eventing-only]
 from api.eventing.entrypoints.api import router as eventing_router
+
+# [/eventing-only]
 from api.shared.infrastructure.database import register_all_orm_mappings
 from api.shared.infrastructure.dependencies import get_app_config
 
@@ -56,7 +59,9 @@ def create_app() -> FastAPI:
 
     # Mount module routers.
     # [new-module:routers]
+    # [eventing-only]
     app.include_router(eventing_router)
+    # [/eventing-only]
 
     @app.get("/healthcheck", tags=["meta"])
     def healthcheck() -> dict[str, str]:

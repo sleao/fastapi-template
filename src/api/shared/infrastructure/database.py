@@ -111,5 +111,7 @@ def register_all_orm_mappings() -> None:
 
     Add one line per new module here (``just new-module`` does).
     """
-    import api.eventing.adapters.orm  # noqa: F401  (registers imperative mappings)
     # [new-module:orm]
+    # [eventing-only]
+    import api.eventing.adapters.orm  # noqa: F401  (registers imperative mappings)
+    # [/eventing-only]

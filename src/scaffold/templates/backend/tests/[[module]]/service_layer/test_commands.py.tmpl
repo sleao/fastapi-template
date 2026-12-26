@@ -24,7 +24,7 @@ class TestCreate[[Entity]]:
         assert (await queries.get_[[entity]]([[entity]].id, unit_of_work)).name == "First"
         assert unit_of_work.committed is True
         assert any(
-            isinstance(event, [[Entity]]Created) for event in unit_of_work.eventing_outbox.events
+            isinstance(event, [[Entity]]Created) for event in unit_of_work.published_events
         )
 
 

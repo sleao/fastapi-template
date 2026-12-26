@@ -12,6 +12,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from uuid import UUID
 
+from api.entrypoints.unit_of_work import EVENT_PUBLISHERS
+
+# [eventing-only]
 from api.eventing.adapters.repositories import (
     AbstractFailureRepository,
     AbstractOutboxRepository,
@@ -20,9 +23,11 @@ from api.eventing.adapters.repositories import (
 from api.eventing.adapters.serialization import to_message
 from api.eventing.adapters.transport import EventTransport
 from api.eventing.domain.models import EventDelivery, EventFailure, FailureStatus, OutboxMessage
+
+# [/eventing-only]
 from api.shared.domain.events import Event
 from api.shared.domain.time import utcnow
-from api.shared.infrastructure.unit_of_work import AbstractUnitOfWork
+from api.shared.infrastructure.unit_of_work import AbstractUnitOfWork, EventPublisher
 
 
 class FakeRepository[EntityType]:
@@ -56,6 +61,7 @@ class FakeRepository[EntityType]:
 
 
 # [new-module:fake-repositories]
+# [eventing-only]
 
 
 class FakeOutboxRepository(AbstractOutboxRepository):
@@ -134,43 +140,59 @@ class FakeTransport(EventTransport):
         self.published.extend(deliveries)
 
 
+# [/eventing-only]
+
+
 class FakeUnitOfWork(AbstractUnitOfWork):
     """Depth-counted no-op UoW holding in-memory repos.
 
     Reuses the real ``AbstractUnitOfWork`` reentrancy logic (so nested
     ``async with`` behaves exactly like production) but never touches a DB.
-    Repos are created once and persist across context entries. The commit
-    moves ``collected_events`` to ``eventing_outbox.events``, as the real one
-    writes them to the outbox.
+    Repos are created once and persist across context entries. The commit hands
+    ``collected_events`` to the app's publishers, as the real one does, and
+    keeps them in ``published_events`` for tests to assert on.
     """
 
     def __init__(
         self,
         # [new-module:fake-uow-parameters]
+        publishers: Sequence[EventPublisher] = EVENT_PUBLISHERS,
     ) -> None:
         self._depth = 0
         self.committed = False
         self.rolled_back = False
         self.collected_events = []
+        self.published_events: list[Event] = []
+        self.publishers = tuple(publishers)
         # [new-module:fake-uow-repositories]
+        # [eventing-only]
         self.eventing_outbox = FakeOutboxRepository()
         self.eventing_processed = FakeProcessedRepository()
         self.eventing_failures = FakeFailureRepository()
+        # [/eventing-only]
 
     async def _enter(self) -> None:
         return None
 
     async def _commit(self) -> None:
-        await self.eventing_outbox.add(self.collected_events)
+        await self._publish_collected_events()
+        self.published_events.extend(self.collected_events)
         self.collected_events.clear()
+        # [eventing-only]
         self.eventing_processed.commit()
+        # [/eventing-only]
         self.committed = True
 
     async def _rollback(self) -> None:
         self.collected_events.clear()
+        # [eventing-only]
         self.eventing_processed.rollback()
+        # [/eventing-only]
         self.rolled_back = True
 
     async def _close(self) -> None:
         # A block left without a commit drops what it staged, as a closed session does.
+        # [eventing-only]
         self.eventing_processed.rollback()
+        # [/eventing-only]
+        return None

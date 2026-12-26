@@ -11,7 +11,7 @@ from api.eventing.domain.models import EventDelivery
 from api.eventing.service_layer.relay import relay_outbox
 from api.eventing.service_layer.subscriptions import SubscriptionCatalog
 from api.shared.infrastructure.subscriptions import EventHandlers
-from tests.eventing.events import FollowUpRecorded, ThingHappened
+from tests.events import FollowUpRecorded, ThingHappened
 from tests.factory import create_thing_happened
 from tests.fakes import FakeTransport, FakeUnitOfWork
 
