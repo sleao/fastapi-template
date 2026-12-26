@@ -146,6 +146,8 @@ class SqlAlchemyUnitOfWork(AbstractUnitOfWork):
         # (This edge is a documented import-linter carve-out — see pyproject.)
         # [new-module:uow-imports]
         # [eventing-only]
+
+        # Eventing's repositories: the outbox, what each consumer handled, the failures.
         from api.eventing.adapters.repositories import (
             SqlAlchemyFailureRepository,
             SqlAlchemyOutboxRepository,

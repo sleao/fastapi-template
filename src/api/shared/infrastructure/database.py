@@ -113,5 +113,7 @@ def register_all_orm_mappings() -> None:
     """
     # [new-module:orm]
     # [eventing-only]
-    import api.eventing.adapters.orm  # noqa: F401  (registers imperative mappings)
+
+    # Eventing's tables: the outbox, what each consumer handled, the failures.
+    import api.eventing.adapters.orm  # noqa: F401
     # [/eventing-only]

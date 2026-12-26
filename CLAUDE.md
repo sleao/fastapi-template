@@ -26,7 +26,8 @@ and procrastinate from `uv.lock`. Keep every block balanced and on lines of
 its own, and never inside a Markdown table. In a file `just new-module` edits,
 put eventing's lines *after* the `[new-module:<slot>]` marker (generated lines
 go before it), so `copier update` can add eventing to a project that has
-modules without a conflict.
+modules without a conflict; where they are imports, open the block with a
+blank line and a comment, so the merge stays ruff-formatted.
 `just template-check` makes a project with `web/` and eventing, one with
 neither, and one with `web/` but no eventing that then adds it with `copier
 update`, and runs every gate in each; `.github/workflows/template.yml` runs
