@@ -169,8 +169,8 @@ importer, and reviewer sign-off. Prefer a `service_layer.queries` handler.
 ### Layer rules
 
 Detailed, per-layer rules live in `.claude/rules/`:
-`domain-purity.md`, `adapters.md`, `service-layer.md`, `entrypoints.md`.
-Read the relevant one before editing a layer.
+`domain-purity.md`, `adapters.md`, `service-layer.md`, `entrypoints.md`, and
+`tests.md` for tests. Read the relevant one before editing a layer.
 
 ### Key patterns
 
@@ -250,7 +250,22 @@ mirroring the source layers (`domain/`, `adapters/`, `service_layer/`, `rest/`).
 Cross-module/system flows go in `tests/integration/`. Architecture invariants
 live in `tests/architecture/`.
 
-- Group tests in classes by scenario; docstrings follow GIVEN-WHEN-THEN.
+- Service-layer and REST tests are written in **steps**, not docstrings: a test
+  takes `given`, `when` and `then` and reads as its specification
+  (`given.a_reservation(...)`, `await when.the_reservation_is_cancelled(...)`,
+  `then.the_reservation(...).is_cancelled()`). The base is `tests/steps.py`: one
+  `Scenario` per test (the `scenario` fixture: the fake UoW, the last result or
+  `DomainError`, the REST client). `when` keeps a `DomainError` for
+  `then.it_fails_with(...)`, and one nobody checks fails the test. A module's
+  vocabulary is `tests/<module>/steps.py`, its fixtures
+  `tests/<module>/conftest.py`, and `rest/conftest.py` swaps `when` for
+  requests. `.claude/rules/tests.md` has the rules; read it before writing a test.
+- Group tests in classes by scenario, named for what holds
+  (`test_an_unknown_one_is_not_found`). No GIVEN-WHEN-THEN docstrings; a
+  docstring only says what the name can't.
+- Domain, adapter, architecture and machinery tests (the envelope, the unit of
+  work, the generator) stay plain arrange-act-assert: one call, nothing for
+  the steps to keep.
 - Use `tests/factory.py` to build domain objects; `tests/fakes.py` for the
   in-memory UoW + repositories (service-layer and router tests need no DB).
 - Adapter tests run against in-memory SQLite (`db_session` fixture) — no Docker;
@@ -258,8 +273,9 @@ live in `tests/architecture/`.
 - Cross-module flows with no module to borrow (the envelope's and eventing's
   tests, the integration tests) use test-local stand-ins: `tests/events.py`
   declares a `billing` module's events.
-- Override dependencies via `app.dependency_overrides[dep_fn] = lambda: fake` —
-  never patch internals. For router tests override `get_unit_of_work` and
-  `get_current_user`.
+- Override dependencies via `app.dependency_overrides[dependency] = lambda: fake`
+  — never patch internals. `serve()` (`tests/steps.py`) does it for router
+  tests: `get_unit_of_work` and `get_current_user` from the scenario, the rest
+  through `overrides=`.
 - Run `just lint-imports` / `just arch-test` after changes that touch module
   boundaries.

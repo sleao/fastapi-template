@@ -142,7 +142,7 @@ src/api/
     ├── _error_handlers.py  # DomainError → HTTP
     └── settings.py
 src/scaffold/ # the module generator (just new-module)
-tests/        # module-first: tests/<module>/{domain,adapters,service_layer,rest}/ + integration/ + architecture/
+tests/        # module-first: tests/<module>/{steps.py,domain,adapters,service_layer,rest}/ + integration/ + architecture/
 migrations/   # Alembic (env.py calls register_all_orm_mappings)
 docs/         # architecture.md (the design), eventing.md with eventing (events, handlers, failures)
 .claude/rules/              # per-layer rules for agents and humans

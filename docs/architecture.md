@@ -84,7 +84,8 @@ async with unit_of_work:                              # depth 1, opens session
 
 Repositories are typed against their abstract bases on `AbstractUnitOfWork`, so
 tests substitute `FakeUnitOfWork` (`tests/fakes.py`) with in-memory repos and no
-database.
+database. Service-layer and REST tests are written as `given`/`when`/`then`
+steps over it (`tests/steps.py`, and each module's `tests/<module>/steps.py`).
 
 ## Events
 

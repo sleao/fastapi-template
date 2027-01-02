@@ -87,6 +87,16 @@ Each module is a `domain → adapters → service_layer → entrypoints` stack.
 | `just worker` / `just tasks-schema` | The task worker on its own / procrastinate's tables |
 <!-- [/eventing-only] -->
 
+## Tests
+
+| Path | Purpose |
+| --- | --- |
+| `tests/steps.py` | `Scenario`, the `Given`/`When`/`Then` bases and `serve()`: tests as steps |
+| `tests/conftest.py` | `scenario` (fails a test that leaves a domain error unchecked), `session_factory`, `db_session` |
+| `tests/<module>/steps.py` | A module's vocabulary; its `conftest.py` makes `given`, `when`, `then` |
+| `tests/fakes.py` / `tests/factory.py` | The in-memory unit of work and repositories / domain objects with defaults |
+| `tests/events.py` | Events for tests outside any module, and a `billing` module's stand-ins |
+
 ## Architecture tests (`tests/architecture/`)
 
 - `test_lint_imports_runs.py` — the import-linter contracts pass.
