@@ -34,13 +34,19 @@ class TestCancellingReservations:
   returns what the handler returned. `_capture` keeps a `DomainError` in the
   scenario; anything else still raises, so wrap it in `pytest.raises`.
 - **`then`** is synchronous and asserts. Read state back through the fake
-  (`find()`), not the object the test holds. Return an assertion object to
+  (`find()`, or `find_including_deleted()` to tell a soft delete from a
+  missing row), not the object the test holds. Return an assertion object to
   chain (`then.the_reservation(reservation).is_named("A").is_cancelled()`).
   The base gives `it_fails_with`, `the_result_is`, `an_event_was_published`
   (exactly one, matching the fields given, returned), `no_event_was_published`
   and `the_response_is(status)` (`.with_body(...)`, `.body`).
 - **A domain error must be stated.** One no `then.it_fails_with(...)` checks
   fails the next `then` or `when` step, or the test at its end.
+  In REST tests a domain error is already a response: state its status
+  (`then.the_response_is(404)`), not `it_fails_with`.
+- **Asserts in `steps.py` report their values**: `tests/__init__.py` asks
+  pytest to rewrite every `steps.py` under `tests/`. A step can use a bare
+  `assert stored.name == name`.
 - **Steps are domain words**, in full (`the_reservation_is_cancelled`, never
   `cancel_res`); a `when` and an `HttpWhen` step for the same action share a
   name. Add a step when a second test needs it; until then an `assert` on

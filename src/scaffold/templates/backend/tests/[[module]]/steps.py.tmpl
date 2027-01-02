@@ -138,7 +138,10 @@ class [[Entity]]Assertion:
         return self
 
     def is_deleted(self) -> Self:
-        assert self._repository.find(self._[[entity]]_id) is None, (
-            f"[[entity_label]] {self._[[entity]]_id} is still stored"
+        """Soft-deleted: still stored, with ``deleted_at`` set, and hidden from ``find``."""
+        [[entity]] = self._repository.find_including_deleted(self._[[entity]]_id)
+        assert [[entity]] is not None, f"[[entity_label]] {self._[[entity]]_id} is not stored at all"
+        assert [[entity]].deleted_at is not None, (
+            f"[[entity_label]] {self._[[entity]]_id} is not deleted"
         )
         return self

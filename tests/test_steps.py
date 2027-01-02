@@ -203,6 +203,14 @@ class TestResponses:
 
         assert then.the_response_is(404).body["detail"] == "no thing"
 
+    async def test_expecting_a_domain_error_points_to_the_status(
+        self, http_when: ProbeHttpWhen, then: Then
+    ) -> None:
+        await http_when.the_thing_is_read("missing")
+
+        with pytest.raises(AssertionError, match=r"then\.the_response_is"):
+            then.it_fails_with(ThingNotFoundError)
+
     async def test_a_wrong_status_fails_showing_the_body(
         self, http_when: ProbeHttpWhen, then: Then
     ) -> None:

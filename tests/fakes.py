@@ -64,6 +64,11 @@ class FakeRepository[EntityType]:
         entity = self._by_id.get(entity_id)
         return entity if entity is not None and entity.deleted_at is None else None
 
+    def find_including_deleted(self, entity_id: UUID) -> EntityType | None:
+        """``find``, soft-deleted entities included: what a ``then`` step reads to
+        tell a soft delete from a row that is gone."""
+        return self._by_id.get(entity_id)
+
     def _live(self) -> list[EntityType]:
         return [entity for entity in self._by_id.values() if entity.deleted_at is None]
 

@@ -141,6 +141,10 @@ class Then(Steps):
 
     def it_fails_with[ErrorType: DomainError](self, error_type: type[ErrorType]) -> ErrorType:
         error = self._scenario.check_error()
+        assert error is not None or self._scenario.response is None, (
+            f"expected {error_type.__name__}, but a REST when step answers with a response, "
+            "not an error: state its status with then.the_response_is(...)"
+        )
         assert error is not None, f"expected {error_type.__name__}, but the when step succeeded"
         assert isinstance(error, error_type), (
             f"expected {error_type.__name__}, got {type(error).__name__}({error})"
