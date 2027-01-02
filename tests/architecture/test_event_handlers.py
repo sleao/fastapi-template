@@ -24,7 +24,7 @@ def test_every_module_with_handlers_hands_them_to_eventing() -> None:
 
 
 def test_public_events_have_a_foreign_handler() -> None:
-    """GIVEN every subscription WHEN an event is public THEN some other module handles it."""
+    """Every public event is handled by some other module."""
     foreign_handled = {
         subscription.event_type
         for subscription in build_subscription_catalog().subscriptions

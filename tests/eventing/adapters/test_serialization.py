@@ -14,8 +14,8 @@ from tests.factory import create_thing_happened
 
 class TestRoundTrip:
     def test_an_event_survives_the_outbox_and_json(self) -> None:
-        """GIVEN an event with UUID, Decimal, datetime, enum, optional and tuple fields
-        WHEN it goes to a message, through JSON and back THEN it is equal."""
+        """An event with UUID, Decimal, datetime, enum, optional and tuple fields comes back equal
+        from a message, through JSON."""
         event = create_thing_happened()
 
         message = to_message(event)
@@ -32,7 +32,7 @@ class TestRoundTrip:
 
 class TestCompatibility:
     def test_a_field_the_class_does_not_declare_is_ignored(self) -> None:
-        """GIVEN a producer that added a field WHEN an older consumer decodes THEN it ignores it."""
+        """An older consumer ignores a field a newer producer added."""
         event = create_thing_happened()
         message = to_message(event)
         extended = OutboxMessage.from_json(

@@ -50,8 +50,8 @@ class TestInsertTopImport:
 
 class TestNothingIsWrittenOnFailure:
     def test_a_missing_marker_leaves_every_file_untouched(self, tmp_path: Path) -> None:
-        """GIVEN one file with its marker and one without WHEN planning THEN an error,
-        and the file that had its marker is unchanged."""
+        """With one file missing its marker, planning fails and leaves the file that had its marker
+        unchanged."""
         (tmp_path / "good.py").write_text("# [new-module:good]\n")
         (tmp_path / "bad.py").write_text("nothing here\n")
         edits = [MarkerInsertion("good.py", "good", "x = 1"), MarkerInsertion("bad.py", "bad", "y")]

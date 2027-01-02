@@ -70,8 +70,8 @@ class TestComposedHandlers:
     async def test_both_changes_commit_together(
         self, unit_of_work: SqlAlchemyUnitOfWork, published: PublishedEvents
     ) -> None:
-        """GIVEN a command calling another's façade handler WHEN it completes
-        THEN one commit publishes both changes' events."""
+        """A command that calls another's façade handler: one commit publishes both changes'
+        events."""
         await dispatch_shipment(unit_of_work)
 
         assert len(published.events) == 2
@@ -79,8 +79,8 @@ class TestComposedHandlers:
     async def test_a_failure_after_the_inner_commit_undoes_both(
         self, unit_of_work: SqlAlchemyUnitOfWork, published: PublishedEvents
     ) -> None:
-        """GIVEN the inner handler committed WHEN the outer one then raises
-        THEN nothing is published: the inner commit only recorded intent."""
+        """The inner commit only recorded intent, so when the outer handler raises nothing is
+        published."""
         with pytest.raises(ShipmentRefusedError):
             await dispatch_shipment(unit_of_work, refuse=True)
 
@@ -98,8 +98,8 @@ class TestPublishing:
     async def test_a_failing_publisher_undoes_the_commit(
         self, session_factory: async_sessionmaker[AsyncSession]
     ) -> None:
-        """GIVEN a publisher that raises WHEN the unit of work commits THEN the error reaches
-        the handler's caller, and the publishers after it never run."""
+        """A publisher's error reaches the handler's caller, and the publishers after it never
+        run."""
         published = PublishedEvents()
 
         async def refuse(unit_of_work: AbstractUnitOfWork, events: Sequence[Event]) -> None:
@@ -114,8 +114,8 @@ class TestPublishing:
     async def test_with_no_publisher_a_commit_drops_its_events(
         self, session_factory: async_sessionmaker[AsyncSession]
     ) -> None:
-        """GIVEN no publisher (a project without eventing) WHEN a handler commits an event
-        THEN the commit succeeds and the event is gone."""
+        """With no publisher (a project without eventing) the commit succeeds and its events are
+        gone."""
         unit_of_work = SqlAlchemyUnitOfWork(session_factory, publishers=())
 
         await settle_invoice(unit_of_work)

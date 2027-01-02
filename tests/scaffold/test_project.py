@@ -112,8 +112,8 @@ class TestProject:
 def test_the_template_is_in_the_shape_init_project_expects(
     with_web: bool, with_eventing: bool
 ) -> None:
-    """GIVEN this repository WHEN planning a project THEN every identity text is found
-    once, every block is balanced and uv.lock prunes. Fails when a template edit moves one."""
+    """Planning a project from this repository finds every identity text once, balances every block
+    and prunes uv.lock. Fails when a template edit moves one."""
     plan(REPOSITORY_ROOT, _project(with_web=with_web, with_eventing=with_eventing))
 
 
@@ -157,8 +157,8 @@ LOCK = _lines(
 
 class TestPruneLock:
     def test_the_dependency_and_what_only_it_needed_go(self) -> None:
-        """GIVEN queue, and cron which only it needs WHEN queue is pruned THEN both go,
-        and typing-extensions, which fastapi needs too, stays."""
+        """Pruning queue drops cron, which only it needs, and keeps typing-extensions, which fastapi
+        needs too."""
         pruned = prune_lock(LOCK, root="app", dependency="queue")
 
         assert pruned == _lines(
@@ -257,8 +257,8 @@ class TestInitProject:
         assert _marked_files(root) == []
 
     def test_without_eventing_a_new_module_has_no_event_handlers(self, root: Path) -> None:
-        """GIVEN a project without eventing WHEN a module is generated THEN it records its
-        events but has no event_handlers.py, and nothing lists one."""
+        """A module generated in a project without eventing records its events, but has no
+        event_handlers.py, and nothing lists one."""
         init_project(root, _project(with_web=False, with_eventing=False))
 
         written = new_module(root, ModuleNames.parse("lending", "loan"))

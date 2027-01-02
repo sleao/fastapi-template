@@ -54,8 +54,7 @@ class TestOutboxCommitsWithTheChange:
     async def test_both_changes_commit_together(
         self, session_factory: async_sessionmaker[AsyncSession]
     ) -> None:
-        """GIVEN a command calling another's façade handler WHEN it completes
-        THEN both changes are committed."""
+        """A command that calls another's façade handler commits both changes."""
         await dispatch_shipment(unit_of_work_factory(session_factory)())
 
         assert await _outbox_size(session_factory) == 2
@@ -63,8 +62,8 @@ class TestOutboxCommitsWithTheChange:
     async def test_a_failure_after_the_inner_commit_undoes_both(
         self, session_factory: async_sessionmaker[AsyncSession]
     ) -> None:
-        """GIVEN the inner handler committed WHEN the outer one then raises
-        THEN neither change is kept: the inner commit only recorded intent."""
+        """The inner commit only recorded intent, so when the outer handler raises neither change is
+        kept."""
         with pytest.raises(ShipmentRefusedError):
             await dispatch_shipment(unit_of_work_factory(session_factory)(), refuse=True)
 

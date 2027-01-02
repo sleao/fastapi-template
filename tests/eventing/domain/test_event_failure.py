@@ -52,7 +52,7 @@ class TestRecord:
 
 class TestStaffActions:
     def test_redelivering_a_retrying_failure_is_refused(self) -> None:
-        """GIVEN a failure still retrying WHEN staff redeliver it THEN NotADeadLetterError."""
+        """Staff may not redeliver a failure still retrying."""
         with pytest.raises(NotADeadLetterError):
             _failure().start_redelivery()
 

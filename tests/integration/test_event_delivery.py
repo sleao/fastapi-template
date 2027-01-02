@@ -51,8 +51,8 @@ def queue() -> Iterator[InMemoryConnector]:
 
 
 async def test_a_public_event_reaches_the_other_modules_handler(queue: InMemoryConnector) -> None:
-    """GIVEN billing settles an invoice WHEN the relay and a worker run
-    THEN shipping handles InvoiceSettled once, and the outbox is empty."""
+    """billing settles an invoice; once the relay and a worker run, shipping has handled
+    InvoiceSettled once and the outbox is empty."""
     invoice_id = uuid4()
     unit_of_work = FakeUnitOfWork()
     transport = ProcrastinateTransport(task_app)

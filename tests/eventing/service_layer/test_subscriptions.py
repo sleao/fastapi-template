@@ -17,7 +17,7 @@ async def _run_command(command, unit_of_work) -> None: ...
 
 class TestDeclaring:
     def test_another_modules_private_event_is_refused(self) -> None:
-        """GIVEN billing's private InvoiceDrafted WHEN shipping subscribes THEN PrivateEventError."""
+        """shipping may not subscribe to billing's private InvoiceDrafted."""
         events = EventHandlers(consumer="shipping")
 
         with pytest.raises(PrivateEventError):

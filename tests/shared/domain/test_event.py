@@ -16,7 +16,7 @@ from tests.factory import create_thing_happened
 
 class TestEventClass:
     def test_an_event_without_a_name_does_not_define(self) -> None:
-        """GIVEN an event class with no `name` WHEN it is defined THEN TypeError."""
+        """An event class with no `name` is a TypeError as it is defined."""
         with pytest.raises(TypeError, match="name"):
 
             @dataclass(frozen=True, slots=True, kw_only=True)
@@ -25,8 +25,8 @@ class TestEventClass:
                 source: ClassVar[str] = "tests"
 
     def test_source_is_the_declaring_module(self) -> None:
-        """GIVEN an event declared in billing's domain/events WHEN it sets no source
-        THEN its source is billing."""
+        """An event declared in billing's domain/events that sets no source has billing as its
+        source."""
 
         class InvoiceVoided(Event):
             __module__ = BILLING_PUBLIC_EVENTS
@@ -42,7 +42,7 @@ class TestEventClass:
 
 class TestRecordingContext:
     def test_an_event_takes_the_ids_of_its_context(self) -> None:
-        """GIVEN a recording context WHEN an event is made in it THEN it carries both ids."""
+        """An event made in a recording context carries both ids."""
         correlation_id, causation_id = uuid4(), uuid4()
 
         with recording_context(correlation_id=correlation_id, causation_id=causation_id):

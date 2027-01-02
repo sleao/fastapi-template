@@ -10,8 +10,8 @@ def _reference(name: str) -> dict[str, str]:
 
 
 def test_operator_operations_and_their_schemas_are_left_out() -> None:
-    """GIVEN an operator-tagged route beside a frontend one WHEN the document is filtered
-    THEN only the frontend route and the schemas it reaches, directly or not, remain."""
+    """Of an operator-tagged route beside a frontend one, only the frontend route and the schemas it
+    reaches, directly or not, remain."""
     document = {
         "paths": {
             "/books": {"get": {"tags": ["library"], "responses": {"200": _reference("Page")}}},
@@ -35,8 +35,8 @@ def test_operator_operations_and_their_schemas_are_left_out() -> None:
 
 
 def test_the_shared_wire_models_are_in_with_no_route_using_them() -> None:
-    """GIVEN no route (a project with no module yet) WHEN filtered THEN PaginationMeta, which
-    the frontend's pagination builds on, is in the document."""
+    """With no route (a project with no module yet), PaginationMeta, which the frontend's pagination
+    builds on, is still in the document."""
     filtered = frontend_document({"paths": {}, "components": {"schemas": {}}})
 
     assert "hasNextPage" in filtered["components"]["schemas"]["PaginationMeta"]["properties"]

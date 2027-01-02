@@ -14,8 +14,7 @@ from api.entrypoints.main import create_app
 
 # [eventing-only]
 def test_every_gathered_handler_reaches_the_subscription_catalog() -> None:
-    """GIVEN every module's handlers WHEN eventing builds its subscription catalog THEN it holds
-    each of their subscriptions."""
+    """Eventing's subscription catalog holds every subscription of every module's handlers."""
     declared = [
         subscription
         for module_handlers in EVENT_HANDLERS
