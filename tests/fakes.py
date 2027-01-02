@@ -42,8 +42,7 @@ class FakeRepository[EntityType]:
         self._by_id: dict[UUID, EntityType] = {entity.id: entity for entity in (entities or [])}
 
     async def get_by_id(self, entity_id: UUID) -> EntityType | None:
-        entity = self._by_id.get(entity_id)
-        return entity if entity is not None and entity.deleted_at is None else None
+        return self.find(entity_id)
 
     async def add(self, entity: EntityType) -> EntityType:
         self._by_id[entity.id] = entity
@@ -55,6 +54,15 @@ class FakeRepository[EntityType]:
 
     async def soft_delete(self, entity: EntityType) -> None:
         entity.deleted_at = utcnow()
+
+    def seed(self, *entities: EntityType) -> None:
+        """Store ``entities`` as they are, synchronously: what a ``given`` step does."""
+        self._by_id.update({entity.id: entity for entity in entities})
+
+    def find(self, entity_id: UUID) -> EntityType | None:
+        """``get_by_id``, synchronously: what a ``then`` step reads."""
+        entity = self._by_id.get(entity_id)
+        return entity if entity is not None and entity.deleted_at is None else None
 
     def _live(self) -> list[EntityType]:
         return [entity for entity in self._by_id.values() if entity.deleted_at is None]

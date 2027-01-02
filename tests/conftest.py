@@ -1,7 +1,9 @@
 """Shared test fixtures.
 
-- ``fake_uow``: an in-memory Unit of Work for service-layer and router tests
-  (no database). Override the UoW dependency with it in router tests.
+- ``scenario``: one test's ``Scenario`` (``tests/steps.py``), which a module's
+  ``given``, ``when`` and ``then`` fixtures share: the in-memory unit of work
+  (no database), what the last step returned or raised, the REST client. At
+  the end it fails the test if a domain error went unchecked.
 - ``session_factory``: sessions over an in-memory SQLite database with every
   module's tables created from the shared metadata, for a real
   ``SqlAlchemyUnitOfWork`` with zero Docker/Postgres setup.
@@ -10,7 +12,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterator
 
 import pytest
 import pytest_asyncio
@@ -18,12 +20,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import StaticPool
 
 from api.shared.infrastructure.database import mapper_registry, register_all_orm_mappings
-from tests.fakes import FakeUnitOfWork
+from tests.steps import Scenario
 
 
 @pytest.fixture
-def fake_uow() -> FakeUnitOfWork:
-    return FakeUnitOfWork()
+def scenario() -> Iterator[Scenario]:
+    scenario = Scenario()
+    yield scenario
+    scenario.verify()
 
 
 @pytest_asyncio.fixture
