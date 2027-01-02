@@ -1,0 +1,27 @@
+"""``[[module]]``'s ``given``, ``when`` and ``then``, on the test's one scenario.
+
+``when`` calls the service layer here; ``rest/conftest.py`` swaps it for
+requests to the routes.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from tests.[[module]].steps import [[Module]]Given, [[Module]]Then, [[Module]]When
+from tests.steps import Scenario
+
+
+@pytest.fixture
+def given(scenario: Scenario) -> [[Module]]Given:
+    return [[Module]]Given(scenario)
+
+
+@pytest.fixture
+def when(scenario: Scenario) -> [[Module]]When:
+    return [[Module]]When(scenario)
+
+
+@pytest.fixture
+def then(scenario: Scenario) -> [[Module]]Then:
+    return [[Module]]Then(scenario)

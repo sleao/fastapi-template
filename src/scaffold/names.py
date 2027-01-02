@@ -30,6 +30,14 @@ def pluralize(word: str) -> str:
     return word + "s"
 
 
+def with_article(snake: str) -> str:
+    """``a_reservation``, ``an_order``: how a test step names one (``given.an_order()``).
+
+    By spelling, not sound: ``a_user`` and ``an_item``; ``an_hour`` is ``a_hour``.
+    """
+    return ("an_" if snake[0] in "aeio" else "a_") + snake
+
+
 def _words(snake: str) -> list[str]:
     return snake.split("_")
 
@@ -79,6 +87,7 @@ class ModuleNames:
             "entity": self.entity,
             "Entity": _pascal(self.entity),
             "ENTITY": self.entity.upper(),
+            "a_entity": with_article(self.entity),
             "entityCamel": _camel(self.entity),
             "entity_kebab": _kebab(self.entity),
             "entity_label": _label(self.entity),

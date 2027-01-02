@@ -1,70 +1,54 @@
-"""Service-layer tests for ``[[module]]``'s write handlers, on the in-memory UoW."""
+"""``[[module]]``'s write handlers, on the in-memory unit of work."""
 
 from __future__ import annotations
 
-from uuid import uuid4
-
-import pytest
-
-from api.[[module]].domain.commands import Create[[Entity]], Delete[[Entity]], Update[[Entity]]
 from api.[[module]].domain.errors import [[Entity]]NotFoundError
 from api.[[module]].domain.events._private import [[Entity]]Created
-from api.[[module]].service_layer import commands, queries
-from tests.factory import create_[[entity]]
-from tests.fakes import FakeUnitOfWork
 
 
-class TestCreate[[Entity]]:
-    async def test_creates_and_records_the_event(self) -> None:
-        """GIVEN a name WHEN create_[[entity]] THEN it is stored, committed and announced."""
-        unit_of_work = FakeUnitOfWork()
+class TestCreating[[Entities]]:
+    async def test_it_is_stored_and_announced(self, when, then):
+        [[entity]] = await when.[[a_entity]]_is_created(name="First")
 
-        [[entity]] = await commands.create_[[entity]](Create[[Entity]](name="First"), unit_of_work)
-
-        assert (await queries.get_[[entity]]([[entity]].id, unit_of_work)).name == "First"
-        assert unit_of_work.committed is True
-        assert any(
-            isinstance(event, [[Entity]]Created) for event in unit_of_work.published_events
-        )
+        then.the_[[entity]]([[entity]]).is_named("First").has_description(None)
+        then.an_event_was_published([[Entity]]Created, [[entity]]_id=[[entity]].id)
 
 
-class TestUpdate[[Entity]]:
-    async def test_omitted_field_is_kept_and_null_clears(self) -> None:
-        """GIVEN a description WHEN renamed THEN it is kept; WHEN set to null THEN cleared."""
-        [[entity]] = create_[[entity]](description="original")
-        unit_of_work = FakeUnitOfWork([[entities]]=[[[entity]]])
+class TestUpdating[[Entities]]:
+    async def test_a_field_left_out_is_kept(self, given, when, then):
+        [[entity]] = given.[[a_entity]](name="Original", description="kept")
 
-        await commands.update_[[entity]](
-            Update[[Entity]](
-                [[entity]]_id=[[entity]].id, name="Renamed", fields_set=frozenset({"name"})
-            ),
-            unit_of_work,
-        )
-        assert [[entity]].name == "Renamed"
-        assert [[entity]].description == "original"
+        await when.the_[[entity]]_is_updated([[entity]], name="Renamed")
 
-        await commands.update_[[entity]](
-            Update[[Entity]]([[entity]]_id=[[entity]].id, fields_set=frozenset({"description"})),
-            unit_of_work,
-        )
-        assert [[entity]].description is None
+        then.the_[[entity]]([[entity]]).is_named("Renamed").has_description("kept")
 
-    async def test_unknown_[[entity]]_is_not_found(self) -> None:
-        with pytest.raises([[Entity]]NotFoundError):
-            await commands.update_[[entity]](Update[[Entity]]([[entity]]_id=uuid4()), FakeUnitOfWork())
+    async def test_a_field_set_to_none_is_cleared(self, given, when, then):
+        [[entity]] = given.[[a_entity]](description="original")
+
+        await when.the_[[entity]]_is_updated([[entity]], description=None)
+
+        then.the_[[entity]]([[entity]]).has_description(None)
+
+    async def test_an_unknown_one_is_not_found(self, given, when, then):
+        [[entity]] = given.an_unknown_[[entity]]()
+
+        await when.the_[[entity]]_is_updated([[entity]], name="Renamed")
+
+        then.it_fails_with([[Entity]]NotFoundError)
 
 
-class TestDelete[[Entity]]:
-    async def test_deleted_[[entity]]_is_no_longer_found(self) -> None:
-        """GIVEN a [[entity_label]] WHEN deleted THEN reading it is a not-found."""
-        [[entity]] = create_[[entity]]()
-        unit_of_work = FakeUnitOfWork([[entities]]=[[[entity]]])
+class TestDeleting[[Entities]]:
+    async def test_it_is_no_longer_stored(self, given, when, then):
+        [[entity]] = given.[[a_entity]]()
 
-        await commands.delete_[[entity]](Delete[[Entity]]([[entity]]_id=[[entity]].id), unit_of_work)
+        await when.the_[[entity]]_is_deleted([[entity]])
 
-        with pytest.raises([[Entity]]NotFoundError):
-            await queries.get_[[entity]]([[entity]].id, unit_of_work)
+        then.the_[[entity]]([[entity]]).is_deleted()
 
-    async def test_unknown_[[entity]]_is_not_found(self) -> None:
-        with pytest.raises([[Entity]]NotFoundError):
-            await commands.delete_[[entity]](Delete[[Entity]]([[entity]]_id=uuid4()), FakeUnitOfWork())
+    async def test_an_unknown_one_is_not_found(self, given, when, then):
+        [[entity]] = given.an_unknown_[[entity]]()
+
+        await when.the_[[entity]]_is_deleted([[entity]])
+
+        then.it_fails_with([[Entity]]NotFoundError)
+        then.no_event_was_published()

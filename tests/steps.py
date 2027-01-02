@@ -30,7 +30,7 @@ fixtures from it.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Mapping
+from collections.abc import AsyncIterator, Coroutine, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Self
@@ -104,9 +104,15 @@ class Given(Steps):
 
 
 class When(Steps):
-    async def _capture[ResultType](self, action: Awaitable[ResultType]) -> ResultType | None:
+    async def _capture[ResultType](
+        self, action: Coroutine[Any, Any, ResultType]
+    ) -> ResultType | None:
         """Run a service-layer call; keep its result, or the ``DomainError`` it raises."""
-        self._scenario.verify()
+        try:
+            self._scenario.verify()
+        except UncheckedDomainError:
+            action.close()
+            raise
         self._scenario.result, self._scenario.error = None, None
         try:
             self._scenario.result = await action
@@ -140,6 +146,12 @@ class Then(Steps):
             f"expected {error_type.__name__}, got {type(error).__name__}({error})"
         )
         return error
+
+    def the_result_is(self, expected: Any) -> None:
+        """What the last ``when`` step returned."""
+        assert self._scenario.result == expected, (
+            f"the when step returned {self._scenario.result!r}, expected {expected!r}"
+        )
 
     def an_event_was_published[EventType: Event](
         self, event_type: type[EventType], **fields: Any

@@ -1,0 +1,25 @@
+"""REST tests: ``when`` sends requests to ``[[module]]``'s router, served on the scenario's
+in-memory unit of work and signed-in user."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+
+import pytest
+import pytest_asyncio
+from httpx import AsyncClient
+
+from api.[[module]].entrypoints.api import router as [[module]]_router
+from tests.[[module]].steps import [[Module]]HttpWhen
+from tests.steps import Scenario, serve
+
+
+@pytest_asyncio.fixture
+async def client(scenario: Scenario) -> AsyncIterator[AsyncClient]:
+    async with serve(scenario, [[module]]_router) as client:
+        yield client
+
+
+@pytest.fixture
+def when(scenario: Scenario, client: AsyncClient) -> [[Module]]HttpWhen:
+    return [[Module]]HttpWhen(scenario)

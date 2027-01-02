@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from scaffold.names import InvalidNameError, ModuleNames, pluralize
+from scaffold.names import InvalidNameError, ModuleNames, pluralize, with_article
 
 
 class TestPluralize:
@@ -23,9 +23,17 @@ class TestPluralize:
         assert pluralize(singular) == plural
 
 
+class TestWithArticle:
+    @pytest.mark.parametrize(
+        ("entity", "named"),
+        [("reservation", "a_reservation"), ("order", "an_order"), ("user", "a_user")],
+    )
+    def test_a_step_names_one_with_its_article(self, entity: str, named: str) -> None:
+        assert with_article(entity) == named
+
+
 class TestModuleNames:
     def test_multiword_names_get_every_spelling(self) -> None:
-        """GIVEN snake_case names WHEN tokens THEN each casing the templates need."""
         tokens = ModuleNames.parse("stock_control", "stock_item").tokens()
 
         assert tokens["Entity"] == "StockItem"
@@ -34,6 +42,7 @@ class TestModuleNames:
         assert tokens["Entities_label"] == "Stock items"
         assert tokens["module_kebab"] == "stock-control"
         assert tokens["MODULE"] == "STOCK_CONTROL"
+        assert tokens["a_entity"] == "a_stock_item"
 
     def test_plural_override(self) -> None:
         assert ModuleNames.parse("people", "person", "people").entities == "people"

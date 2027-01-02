@@ -1,0 +1,144 @@
+"""``[[module]]``'s test vocabulary: the steps its service-layer and REST tests read as.
+
+``tests/steps.py`` is what every module shares. Grow this file with the
+aggregate: a ``given`` per state worth naming, a ``when`` per handler, a
+``then`` per thing worth asserting.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Self
+from uuid import UUID
+
+from httpx import Response
+
+from api.[[module]].domain.commands import Create[[Entity]], Delete[[Entity]], Update[[Entity]]
+from api.[[module]].domain.models import [[Entity]]
+from api.[[module]].service_layer import commands, queries
+from api.shared.domain.time import utcnow
+from tests.factory import create_[[entity]]
+from tests.fakes import Fake[[Entity]]Repository
+from tests.steps import Given, HttpWhen, Then, When
+
+URL = "/[[entities_kebab]]"
+
+
+class [[Module]]Given(Given):
+    def [[a_entity]](self, **fields: Any) -> [[Entity]]:
+        """A stored [[entity_label]]; ``fields`` as ``create_[[entity]]`` takes them."""
+        [[entity]] = create_[[entity]](**fields)
+        self._unit_of_work.[[module]]_[[entities]].seed([[entity]])
+        return [[entity]]
+
+    def [[entities]]_named(self, *names: str) -> list[[[Entity]]]:
+        return [self.[[a_entity]](name=name) for name in names]
+
+    def a_deleted_[[entity]](self, **fields: Any) -> [[Entity]]:
+        [[entity]] = self.[[a_entity]](**fields)
+        [[entity]].deleted_at = utcnow()
+        return [[entity]]
+
+    def an_unknown_[[entity]](self) -> [[Entity]]:
+        """A [[entity_label]] that was never stored."""
+        return create_[[entity]]()
+
+
+class [[Module]]When(When):
+    """Through the service layer's handlers."""
+
+    async def [[a_entity]]_is_created(self, **fields: Any) -> [[Entity]] | None:
+        command = Create[[Entity]](**fields)
+        return await self._capture(commands.create_[[entity]](command, self._unit_of_work))
+
+    async def the_[[entity]]_is_updated(self, [[entity]]: [[Entity]], **fields: Any) -> [[Entity]] | None:
+        """Sets the ``fields`` given, and only those: a ``None`` clears one."""
+        command = Update[[Entity]]([[entity]]_id=[[entity]].id, fields_set=frozenset(fields), **fields)
+        return await self._capture(commands.update_[[entity]](command, self._unit_of_work))
+
+    async def the_[[entity]]_is_deleted(self, [[entity]]: [[Entity]]) -> None:
+        command = Delete[[Entity]]([[entity]]_id=[[entity]].id)
+        await self._capture(commands.delete_[[entity]](command, self._unit_of_work))
+
+    async def the_[[entity]]_is_read(self, [[entity]]: [[Entity]]) -> [[Entity]] | None:
+        return await self._capture(queries.get_[[entity]]([[entity]].id, self._unit_of_work))
+
+    async def the_[[entities]]_are_listed(
+        self, *, search: str | None = None, limit: int = 10, offset: int = 0
+    ) -> tuple[list[[[Entity]]], int] | None:
+        return await self._capture(
+            queries.list_[[entities]](self._unit_of_work, search=search, limit=limit, offset=offset)
+        )
+
+
+class [[Module]]HttpWhen(HttpWhen):
+    """Through ``[[module]]``'s routes: the same steps, as requests. Bodies and
+    query parameters are as on the wire, camelCase."""
+
+    async def [[a_entity]]_is_created(self, **body: Any) -> Response:
+        return await self._request("POST", URL, json=body)
+
+    async def the_[[entity]]_is_updated(self, [[entity]]: [[Entity]], **body: Any) -> Response:
+        return await self._request("PATCH", f"{URL}/{[[entity]].id}", json=body)
+
+    async def the_[[entity]]_is_deleted(self, [[entity]]: [[Entity]]) -> Response:
+        return await self._request("DELETE", f"{URL}/{[[entity]].id}")
+
+    async def the_[[entity]]_is_read(self, [[entity]]: [[Entity]]) -> Response:
+        return await self._request("GET", f"{URL}/{[[entity]].id}")
+
+    async def the_[[entities]]_are_listed(self, **params: Any) -> Response:
+        return await self._request("GET", URL, params=params)
+
+
+class [[Module]]Then(Then):
+    def the_[[entity]](self, [[entity]]: [[Entity]]) -> [[Entity]]Assertion:
+        """The [[entity_label]] as stored now, whatever the step changed."""
+        return [[Entity]]Assertion([[entity]].id, self._unit_of_work.[[module]]_[[entities]])
+
+    def the_[[entity]]_in_the_response(self) -> [[Entity]]Assertion:
+        """The stored [[entity_label]] the last response names by its id."""
+        response = self._scenario.response
+        assert response is not None, "no request was sent"
+        [[entity]]_id = UUID(response.json()["id"])
+        return [[Entity]]Assertion([[entity]]_id, self._unit_of_work.[[module]]_[[entities]])
+
+    def the_listed_[[entities]]_are(self, *names: str, total: int) -> None:
+        """What ``the_[[entities]]_are_listed`` returned, by name, in order."""
+        rows, listed_total = self._scenario.result
+        assert [row.name for row in rows] == list(names)
+        assert listed_total == total
+
+    def the_response_lists(self, *names: str) -> None:
+        items = self.the_response_is(200).body["items"]
+        assert [item["name"] for item in items] == list(names)
+
+
+class [[Entity]]Assertion:
+    """Checks on one stored [[entity_label]], chained: ``.is_named("A").has_description(None)``."""
+
+    def __init__(self, [[entity]]_id: UUID, repository: Fake[[Entity]]Repository) -> None:
+        self._[[entity]]_id = [[entity]]_id
+        self._repository = repository
+
+    def _stored(self) -> [[Entity]]:
+        [[entity]] = self._repository.find(self._[[entity]]_id)
+        assert [[entity]] is not None, f"no [[entity_label]] {self._[[entity]]_id} is stored"
+        return [[entity]]
+
+    def is_stored(self) -> Self:
+        self._stored()
+        return self
+
+    def is_named(self, name: str) -> Self:
+        assert self._stored().name == name
+        return self
+
+    def has_description(self, description: str | None) -> Self:
+        assert self._stored().description == description
+        return self
+
+    def is_deleted(self) -> Self:
+        assert self._repository.find(self._[[entity]]_id) is None, (
+            f"[[entity_label]] {self._[[entity]]_id} is still stored"
+        )
+        return self

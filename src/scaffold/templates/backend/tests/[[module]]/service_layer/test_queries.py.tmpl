@@ -1,0 +1,45 @@
+"""``[[module]]``'s read handlers, on the in-memory unit of work."""
+
+from __future__ import annotations
+
+from api.[[module]].domain.errors import [[Entity]]NotFoundError
+
+
+class TestReading[[Entities]]:
+    async def test_a_stored_one_is_returned(self, given, when, then):
+        [[entity]] = given.[[a_entity]]()
+
+        await when.the_[[entity]]_is_read([[entity]])
+
+        then.the_result_is([[entity]])
+
+    async def test_a_deleted_one_is_not_found(self, given, when, then):
+        [[entity]] = given.a_deleted_[[entity]]()
+
+        await when.the_[[entity]]_is_read([[entity]])
+
+        then.it_fails_with([[Entity]]NotFoundError)
+
+
+class TestListing[[Entities]]:
+    async def test_a_search_matches_by_name_sorted_and_counted(self, given, when, then):
+        given.[[entities]]_named("Alpha", "Beta", "Alpaca")
+
+        await when.the_[[entities]]_are_listed(search="alp")
+
+        then.the_listed_[[entities]]_are("Alpaca", "Alpha", total=2)
+
+    async def test_a_page_is_a_slice_of_the_total(self, given, when, then):
+        given.[[entities]]_named("Alpha", "Beta", "Gamma")
+
+        await when.the_[[entities]]_are_listed(limit=1, offset=1)
+
+        then.the_listed_[[entities]]_are("Beta", total=3)
+
+    async def test_deleted_ones_are_left_out(self, given, when, then):
+        given.[[a_entity]](name="Kept")
+        given.a_deleted_[[entity]](name="Gone")
+
+        await when.the_[[entities]]_are_listed()
+
+        then.the_listed_[[entities]]_are("Kept", total=1)

@@ -1,4 +1,9 @@
-"""Repository tests against a real in-memory SQLite session (no Docker)."""
+"""Repository tests against a real in-memory SQLite session (no Docker).
+
+Plain arrange-act-assert rather than given/when/then steps: each test is one
+repository call on a real session, with no handler, domain error or event for
+the steps to capture.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +13,6 @@ from tests.factory import create_[[entity]]
 
 class TestSqlAlchemy[[Entity]]Repository:
     async def test_add_then_get_by_id_round_trips(self, db_session) -> None:
-        """GIVEN an added [[entity_label]] WHEN read back by id THEN it is the same one."""
         repository = SqlAlchemy[[Entity]]Repository(db_session)
         [[entity]] = await repository.add(create_[[entity]](name="Round trip"))
         db_session.expunge_all()
@@ -19,7 +23,6 @@ class TestSqlAlchemy[[Entity]]Repository:
         assert fetched.name == "Round trip"
 
     async def test_list_page_searches_by_name_and_counts(self, db_session) -> None:
-        """GIVEN three [[entities_label]] WHEN searching "alp" THEN the two matches, sorted."""
         repository = SqlAlchemy[[Entity]]Repository(db_session)
         for name in ("Alpha", "Beta", "Alpaca"):
             await repository.add(create_[[entity]](name=name))
@@ -30,7 +33,6 @@ class TestSqlAlchemy[[Entity]]Repository:
         assert [row.name for row in rows] == ["Alpaca", "Alpha"]
 
     async def test_soft_delete_hides_the_row(self, db_session) -> None:
-        """GIVEN a deleted [[entity_label]] WHEN read by id or listed THEN it is gone."""
         repository = SqlAlchemy[[Entity]]Repository(db_session)
         [[entity]] = await repository.add(create_[[entity]]())
 
